@@ -196,7 +196,37 @@ function refreshWorkspace() {
   });
 }
 
-function enterWorkspace(personaId) {
+function buildProfileHash(persona) {
+  return `#/perfil/${encodeURIComponent(persona.nombre.trim())}`;
+}
+
+function pushModalHistory(modalName) {
+  const currentState = window.history.state || {
+    view: state.activePersonaId ? 'workspace' : 'welcome',
+    personaId: state.activePersonaId
+  };
+  if (currentState.modal === modalName) return;
+  window.history.pushState(
+    { ...currentState, modal: modalName },
+    '',
+    window.location.hash || '#/'
+  );
+}
+
+function popModalHistory(modalName) {
+  if (window.history.state?.modal === modalName) {
+    window.history.back();
+  }
+}
+
+function closeAllModalsSilently() {
+  if (!expedienteModal.classList.contains('hidden')) closeExpedienteModal(true);
+  if (!addPersonaModal.classList.contains('hidden')) closeAddPersonaModal(true);
+  if (!importModal.classList.contains('hidden')) closeImportModal(true);
+  if (!clearListModal.classList.contains('hidden')) closeClearModal(true);
+}
+
+function enterWorkspace(personaId, { skipHistory = false } = {}) {
   const persona = state.personas.find((p) => p.id === personaId);
   if (!persona) return;
 
@@ -218,14 +248,33 @@ function enterWorkspace(personaId) {
   welcomeScreen.classList.add('hidden');
   appShell.classList.remove('hidden');
   refreshWorkspace();
+
+  if (!skipHistory) {
+    window.history.pushState(
+      { view: 'workspace', personaId: persona.id, fromWelcome: true },
+      '',
+      buildProfileHash(persona)
+    );
+  }
 }
 
-function returnToWelcome() {
+function returnToWelcome({ skipHistory = false } = {}) {
+  closeAllModalsSilently();
   closeSidebarMobile();
+
+  if (!skipHistory && window.history.state?.view === 'workspace' && window.history.state?.fromWelcome) {
+    window.history.back();
+    return;
+  }
+
   state.activePersonaId = null;
   appShell.classList.add('hidden');
   renderPersonasGrid(state.personas, state.expedientes);
   welcomeScreen.classList.remove('hidden');
+
+  if (!skipHistory) {
+    window.history.pushState({ view: 'welcome' }, '', '#/');
+  }
 }
 
 function openSidebarMobile() {
@@ -243,12 +292,14 @@ function openAddPersonaModal() {
   addPersonaForm.reset();
   personaBackdrop.classList.remove('hidden');
   addPersonaModal.classList.remove('hidden');
+  pushModalHistory('addPersona');
   document.getElementById('persona_nombre').focus();
 }
 
-function closeAddPersonaModal() {
+function closeAddPersonaModal(silent = false) {
   personaBackdrop.classList.add('hidden');
   addPersonaModal.classList.add('hidden');
+  if (!silent) popModalHistory('addPersona');
 }
 
 // Wide Modal (Create / Edit)
@@ -295,6 +346,7 @@ function openCreateModal() {
 
   modalBackdrop.classList.remove('hidden');
   expedienteModal.classList.remove('hidden');
+  pushModalHistory('expediente');
   fieldExpediente.focus();
 }
 
@@ -333,13 +385,15 @@ function openEditModal(id) {
 
   modalBackdrop.classList.remove('hidden');
   expedienteModal.classList.remove('hidden');
+  pushModalHistory('expediente');
 }
 
-function closeExpedienteModal() {
+function closeExpedienteModal(silent = false) {
   state.editingId = null;
   modalBackdrop.classList.add('hidden');
   expedienteModal.classList.add('hidden');
   resetDeleteConfirmation();
+  if (!silent) popModalHistory('expediente');
 }
 
 // Import Excel Modal
@@ -355,13 +409,15 @@ function openImportModal() {
 
   importBackdrop.classList.remove('hidden');
   importModal.classList.remove('hidden');
+  pushModalHistory('import');
 }
 
-function closeImportModal() {
+function closeImportModal(silent = false) {
   state.pendingWorkbook = null;
   state.pendingImportRecords = [];
   importBackdrop.classList.add('hidden');
   importModal.classList.add('hidden');
+  if (!silent) popModalHistory('import');
 }
 
 function updateImportSelection(sheetSelection) {
@@ -429,11 +485,13 @@ function openClearModal() {
   clearModalText.textContent = `¿Seguro que deseas vaciar los ${personaItems.length} expedientes de ${persona ? persona.nombre : 'esta lista'}? Podrás volver a cargar un archivo Excel cuando quieras.`;
   clearBackdrop.classList.remove('hidden');
   clearListModal.classList.remove('hidden');
+  pushModalHistory('clear');
 }
 
-function closeClearModal() {
+function closeClearModal(silent = false) {
   clearBackdrop.classList.add('hidden');
   clearListModal.classList.add('hidden');
+  if (!silent) popModalHistory('clear');
 }
 
 // Inline Table/Card Actions
@@ -547,6 +605,26 @@ async function loadData() {
     loadingBar.classList.add('hidden');
   }
   renderPersonasGrid(state.personas, state.expedientes);
+
+  const hash = window.location.hash || '';
+  const profileMatch = hash.match(/^#\/perfil\/(.+)$/);
+  if (profileMatch) {
+    const targetName = decodeURIComponent(profileMatch[1]).trim().toLowerCase();
+    const matchedPersona = state.personas.find(
+      (p) => p.nombre.trim().toLowerCase() === targetName || p.id.toLowerCase() === targetName
+    );
+    if (matchedPersona) {
+      window.history.replaceState(
+        { view: 'workspace', personaId: matchedPersona.id, fromWelcome: false },
+        '',
+        buildProfileHash(matchedPersona)
+      );
+      enterWorkspace(matchedPersona.id, { skipHistory: true });
+      return;
+    }
+  }
+
+  window.history.replaceState({ view: 'welcome' }, '', '#/');
   if (state.activePersonaId) {
     refreshWorkspace();
   }
@@ -566,9 +644,9 @@ function bindEvents() {
   });
 
   // Add Persona Flow
-  document.getElementById('btnClosePersonaModal').addEventListener('click', closeAddPersonaModal);
-  document.getElementById('btnCancelPersonaModal').addEventListener('click', closeAddPersonaModal);
-  personaBackdrop.addEventListener('click', closeAddPersonaModal);
+  document.getElementById('btnClosePersonaModal').addEventListener('click', () => closeAddPersonaModal());
+  document.getElementById('btnCancelPersonaModal').addEventListener('click', () => closeAddPersonaModal());
+  personaBackdrop.addEventListener('click', () => closeAddPersonaModal());
 
   addPersonaForm.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -586,8 +664,9 @@ function bindEvents() {
     showToast(`Encargado "${created.nombre}" agregado`);
   });
 
-  // Switch Persona
-  document.getElementById('btnSwitchPersona').addEventListener('click', returnToWelcome);
+  // Switch Persona / Top-left Brand Back Button
+  document.getElementById('btnSwitchPersona').addEventListener('click', () => returnToWelcome());
+  document.getElementById('btnBrandBack').addEventListener('click', () => returnToWelcome());
 
   // Sidebar Navigation & Mobile Toggle
   document.getElementById('btnToggleSidebar').addEventListener('click', openSidebarMobile);
@@ -635,9 +714,9 @@ function bindEvents() {
   document.getElementById('fabMobile').addEventListener('click', openCreateModal);
 
   // Close Wide Modal
-  document.getElementById('btnCloseModal').addEventListener('click', closeExpedienteModal);
-  document.getElementById('btnCancelModal').addEventListener('click', closeExpedienteModal);
-  modalBackdrop.addEventListener('click', closeExpedienteModal);
+  document.getElementById('btnCloseModal').addEventListener('click', () => closeExpedienteModal());
+  document.getElementById('btnCancelModal').addEventListener('click', () => closeExpedienteModal());
+  modalBackdrop.addEventListener('click', () => closeExpedienteModal());
 
   // Auto-detect Specialty when typing Expediente, Materia or Juzgado
   const handleAutoDetectSpecialty = () => {
@@ -771,9 +850,9 @@ function bindEvents() {
   document.getElementById('btnImportExcel').addEventListener('click', openImportModal);
   document.getElementById('btnEmptyImport').addEventListener('click', openImportModal);
   document.getElementById('btnEmptyNew').addEventListener('click', openCreateModal);
-  document.getElementById('btnCloseImportModal').addEventListener('click', closeImportModal);
-  document.getElementById('btnCancelImportModal').addEventListener('click', closeImportModal);
-  importBackdrop.addEventListener('click', closeImportModal);
+  document.getElementById('btnCloseImportModal').addEventListener('click', () => closeImportModal());
+  document.getElementById('btnCancelImportModal').addEventListener('click', () => closeImportModal());
+  importBackdrop.addEventListener('click', () => closeImportModal());
 
   dropZone.addEventListener('click', () => excelFileInput.click());
   dropZone.addEventListener('keydown', (e) => {
@@ -841,9 +920,9 @@ function bindEvents() {
 
   // Clear List Triggers
   document.getElementById('btnClearList').addEventListener('click', openClearModal);
-  document.getElementById('btnCloseClearModal').addEventListener('click', closeClearModal);
-  document.getElementById('btnCancelClearModal').addEventListener('click', closeClearModal);
-  clearBackdrop.addEventListener('click', closeClearModal);
+  document.getElementById('btnCloseClearModal').addEventListener('click', () => closeClearModal());
+  document.getElementById('btnCancelClearModal').addEventListener('click', () => closeClearModal());
+  clearBackdrop.addEventListener('click', () => closeClearModal());
 
   document.getElementById('btnConfirmClearList').addEventListener('click', async () => {
     try {
@@ -869,6 +948,23 @@ function bindEvents() {
       if (!addPersonaModal.classList.contains('hidden')) closeAddPersonaModal();
       if (!importModal.classList.contains('hidden')) closeImportModal();
       if (!clearListModal.classList.contains('hidden')) closeClearModal();
+    }
+  });
+
+  // Browser Back / Forward navigation (popstate)
+  window.addEventListener('popstate', (e) => {
+    const nextState = e.state;
+    closeAllModalsSilently();
+
+    if (nextState?.view === 'workspace' && nextState.personaId) {
+      if (state.activePersonaId !== nextState.personaId) {
+        enterWorkspace(nextState.personaId, { skipHistory: true });
+      }
+      return;
+    }
+
+    if (state.activePersonaId) {
+      returnToWelcome({ skipHistory: true });
     }
   });
 }

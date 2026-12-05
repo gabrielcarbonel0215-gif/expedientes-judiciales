@@ -291,6 +291,42 @@ button {
   gap: 11px;
 }
 
+.brand-back-btn {
+  cursor: pointer;
+  padding: 5px 10px 5px 6px;
+  margin-left: -6px;
+  border-radius: 12px;
+  text-align: left;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.brand-back-btn:hover {
+  background: var(--bg-subtle);
+}
+
+.brand-back-btn:active {
+  transform: scale(0.98);
+}
+
+.brand-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  margin-right: -3px;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.brand-back-btn:hover .brand-chevron {
+  color: var(--text-primary);
+  transform: translateX(-2px);
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+}
+
 .brand-icon {
   width: 36px;
   height: 36px;
