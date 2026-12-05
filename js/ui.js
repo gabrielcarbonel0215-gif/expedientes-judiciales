@@ -1,4 +1,4 @@
-import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getEspecialidadMeta, matchesGrupoSection } from './utils.js?v=20261205-15';
+import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getEspecialidadMeta, matchesGrupoSection } from './utils.js?v=20261205-16';
 
 export const AVATAR_GRADIENTS = [
   { id: 'apple-blue', label: 'Azul clásico', css: 'linear-gradient(135deg, #007AFF 0%, #0A58CA 100%)' },
@@ -81,9 +81,22 @@ function renderPersonaAvatarMarkup(persona) {
   return `<div class="persona-avatar">${escapeHtml(initial)}</div>`;
 }
 
+const PERSONA_DISPLAY_PRIORITY = {
+  gabriel: 0,
+  adriana: 1
+};
+
+function getPersonaSortRank(persona) {
+  const key = String(persona?.id || persona?.nombre || '').trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(PERSONA_DISPLAY_PRIORITY, key)
+    ? PERSONA_DISPLAY_PRIORITY[key]
+    : 2;
+}
+
 export function renderPersonasGrid(personas, allExpedientes) {
   const grid = document.getElementById('personasGrid');
-  const cardsHtml = personas
+  const orderedPersonas = [...personas].sort((a, b) => getPersonaSortRank(a) - getPersonaSortRank(b));
+  const cardsHtml = orderedPersonas
     .map((p) => {
       const count = allExpedientes.filter((e) => e.encargado === p.id).length;
       const label = count === 1 ? '1 expediente' : `${count} expedientes`;

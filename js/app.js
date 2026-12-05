@@ -14,7 +14,7 @@ import {
   syncWithCloud,
   updateExpediente,
   updatePersonaAvatar
-} from './api.js?v=20261205-15';
+} from './api.js?v=20261205-16';
 import {
   AVATAR_EMOJIS,
   AVATAR_GRADIENTS,
@@ -25,7 +25,7 @@ import {
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261205-15';
+} from './ui.js?v=20261205-16';
 import {
   buildWhatsAppUrl,
   detectEspecialidad,
@@ -36,7 +36,7 @@ import {
   matchesGrupoSection,
   parseWorkbookSheets,
   readExcelWorkbook
-} from './utils.js?v=20261205-15';
+} from './utils.js?v=20261205-16';
 
 // PIN de seguridad para eliminar perfiles de encargado desde la pantalla inicial
 const DELETE_PROFILE_PIN = '1234';
