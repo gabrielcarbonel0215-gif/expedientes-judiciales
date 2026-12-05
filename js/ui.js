@@ -1,4 +1,4 @@
-import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getEspecialidadMeta, matchesGrupoSection } from './utils.js?v=20261205-17';
+import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getEspecialidadMeta, matchesGrupoSection } from './utils.js?v=20261205-18';
 
 export const AVATAR_GRADIENTS = [
   { id: 'apple-blue', label: 'Azul clásico', css: 'linear-gradient(135deg, #007AFF 0%, #0A58CA 100%)' },
@@ -12,11 +12,20 @@ export const AVATAR_GRADIENTS = [
 ];
 
 export const AVATAR_EMOJIS = [
-  '⚖️', '💼', '📚', '✨', '☕', '🐱',
-  '🚀', '🌿', '🏛️', '📝', '🔍', '🌟',
-  '🦁', '🦊', '🐼', '🦋', '🌸', '🍀',
-  '🔥', '💎', '🎯', '🏆', '💡', '🎧',
-  '☀️', '🌙', '🌊', '🏔️', '🎨', '📌'
+  '⚖️', '💼', '📚', '🏛️', '📝', '🔍',
+  '📁', '🖋️', '📜', '🗂️', '📊', '📌',
+  '✨', '🌟', '🔥', '💎', '🎯', '🏆',
+  '🚀', '💡', '⚡', '👑', '🎖️', '🧭',
+  '☕', '🍵', '🧋', '🥐', '🍕', '🍫',
+  '🎧', '🎨', '📸', '🎬', '🎮', '🎵',
+  '🐱', '🐶', '🦁', '🦊', '🐼', '🐨',
+  '🐯', '🦄', '🦉', '🦅', '🐺', '🐬',
+  '🦋', '🐝', '🐢', '🐙', '🦈', '🦜',
+  '🌿', '🌸', '🍀', '🌻', '🌹', '🌵',
+  '🌴', '🍁', '🌺', '🌷', '🪴', '🍄',
+  '☀️', '🌙', '⭐', '🌈', '🌊', '🏔️',
+  '❤️', '💙', '💜', '🖤', '🤍', '💖',
+  '😊', '😎', '🤓', '🥳', '🤩', '🫶'
 ];
 
 export function getAvatarGradientCss(bgId) {

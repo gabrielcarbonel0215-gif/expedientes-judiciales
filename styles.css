@@ -2447,6 +2447,9 @@ button {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 8px;
+  max-height: 176px;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 
 .avatar-emoji-btn {
