@@ -7,7 +7,7 @@
   <meta name="description" content="Aplicación minimalista estilo Apple para la gestión y seguimiento de expedientes judiciales." />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&family=Instrument+Sans:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261205-2" />
 </head>
 <body>
   <!-- 1. Pantalla de Inicio: Selector de Personas -->
@@ -420,11 +420,19 @@
 
             <div class="field-item field-span-2">
               <span class="field-label-text">Patrocinamos a:</span>
-              <input type="hidden" id="field_patrocinado" name="patrocinado" value="" />
               <div class="patrocinado-segmented" id="patrocinadoSegmented" role="radiogroup" aria-label="Patrocinamos a">
-                <button type="button" class="patrocinado-btn active" data-patrocinado="" aria-checked="true">Sin definir</button>
-                <button type="button" class="patrocinado-btn" data-patrocinado="demandante" aria-checked="false">Demandante</button>
-                <button type="button" class="patrocinado-btn" data-patrocinado="demandado" aria-checked="false">Demandado</button>
+                <label class="patrocinado-option">
+                  <input type="radio" name="patrocinado" value="" checked />
+                  <span class="patrocinado-btn">Sin definir</span>
+                </label>
+                <label class="patrocinado-option">
+                  <input type="radio" name="patrocinado" value="demandante" />
+                  <span class="patrocinado-btn">Demandante</span>
+                </label>
+                <label class="patrocinado-option">
+                  <input type="radio" name="patrocinado" value="demandado" />
+                  <span class="patrocinado-btn">Demandado</span>
+                </label>
               </div>
             </div>
 
@@ -629,6 +637,6 @@
     </form>
   </div>
 
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=20261205-2"></script>
 </body>
 </html>

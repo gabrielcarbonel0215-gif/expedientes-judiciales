@@ -101,7 +101,6 @@ const fieldJuzgado = document.getElementById('field_juzgado_sala');
 const fieldEspecialista = document.getElementById('field_especialista_legal');
 const fieldDemandante = document.getElementById('field_demandante');
 const fieldDemandado = document.getElementById('field_demandado');
-const fieldPatrocinado = document.getElementById('field_patrocinado');
 const patrocinadoSegmented = document.getElementById('patrocinadoSegmented');
 const fieldTelefono = document.getElementById('field_telefono_demandante');
 const fieldUltimaRes = document.getElementById('field_ultima_resolucion');
@@ -425,12 +424,14 @@ function resetDeleteConfirmation() {
 
 function setPatrocinadoSelection(value) {
   const normalized = value === 'demandante' || value === 'demandado' ? value : '';
-  fieldPatrocinado.value = normalized;
-  patrocinadoSegmented.querySelectorAll('.patrocinado-btn').forEach((btn) => {
-    const isMatch = btn.dataset.patrocinado === normalized;
-    btn.classList.toggle('active', isMatch);
-    btn.setAttribute('aria-checked', String(isMatch));
+  patrocinadoSegmented.querySelectorAll('input[name="patrocinado"]').forEach((radio) => {
+    radio.checked = radio.value === normalized;
   });
+}
+
+function getPatrocinadoSelection() {
+  const checked = patrocinadoSegmented.querySelector('input[name="patrocinado"]:checked');
+  return checked ? checked.value : '';
 }
 
 function openCreateModal() {
@@ -1032,13 +1033,6 @@ function bindEvents() {
     });
   });
 
-  // Patrocinado segmented control inside Modal
-  patrocinadoSegmented.addEventListener('click', (e) => {
-    const btn = e.target.closest('.patrocinado-btn');
-    if (!btn) return;
-    setPatrocinadoSelection(btn.dataset.patrocinado || '');
-  });
-
   // Phone actions inside Modal
   fieldTelefono.addEventListener('input', (e) => {
     updateModalPhoneActions(e.target.value);
@@ -1061,7 +1055,7 @@ function bindEvents() {
       especialista_legal: fieldEspecialista.value,
       demandante: fieldDemandante.value,
       demandado: fieldDemandado.value,
-      patrocinado: fieldPatrocinado.value,
+      patrocinado: getPatrocinadoSelection(),
       telefono_demandante: fieldTelefono.value,
       revisado: fieldRevisado.checked,
       pendiente: fieldPendiente.checked,

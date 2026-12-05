@@ -1290,8 +1290,25 @@ button {
   gap: 3px;
 }
 
-.patrocinado-btn {
+.patrocinado-option {
+  position: relative;
   flex: 1;
+  display: flex;
+  cursor: pointer;
+}
+
+.patrocinado-option input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.patrocinado-btn {
+  display: block;
+  width: 100%;
+  text-align: center;
   padding: 7px 10px;
   border-radius: 8px;
   font-size: 0.82rem;
@@ -1300,18 +1317,18 @@ button {
   transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.patrocinado-btn:hover {
+.patrocinado-option:hover .patrocinado-btn {
   color: var(--text-primary);
 }
 
-.patrocinado-btn.active {
+.patrocinado-option input:checked + .patrocinado-btn {
   background: var(--bg-surface);
   color: var(--text-primary);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
 }
 
-.patrocinado-btn.active[data-patrocinado="demandante"],
-.patrocinado-btn.active[data-patrocinado="demandado"] {
+.patrocinado-option input[value="demandante"]:checked + .patrocinado-btn,
+.patrocinado-option input[value="demandado"]:checked + .patrocinado-btn {
   background: #E8F8EE;
   color: #15803D;
 }
