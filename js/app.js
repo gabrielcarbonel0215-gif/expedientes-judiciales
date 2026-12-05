@@ -13,14 +13,14 @@ import {
   subscribeSyncStatus,
   syncWithCloud,
   updateExpediente
-} from './api.js?v=20261205-10';
+} from './api.js?v=20261205-11';
 import {
   renderExpedientes,
   renderKpis,
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261205-10';
+} from './ui.js?v=20261205-11';
 import {
   buildWhatsAppUrl,
   detectEspecialidad,
@@ -34,7 +34,7 @@ import {
   matchesGrupoSection,
   parseWorkbookSheets,
   readExcelWorkbook
-} from './utils.js?v=20261205-10';
+} from './utils.js?v=20261205-11';
 
 // PIN de seguridad para eliminar perfiles de encargado desde la pantalla inicial
 const DELETE_PROFILE_PIN = '1234';
@@ -519,7 +519,7 @@ function openEditModal(id) {
   if (!item) return;
 
   state.editingId = id;
-  state.manualSpecialtyOverride = true;
+  state.manualSpecialtyOverride = false;
   resetDeleteConfirmation();
 
   modalTitle.textContent = item.expediente || 'Editar Expediente';
@@ -1093,8 +1093,10 @@ function bindEvents() {
       fieldMateria.value,
       fieldJuzgado.value
     );
-    fieldEspecialidad.value = detected;
-    updateModalSpecialtyBadge(detected);
+    if (detected && detected !== 'Otros') {
+      fieldEspecialidad.value = detected;
+      updateModalSpecialtyBadge(detected);
+    }
   };
 
   fieldExpediente.addEventListener('input', handleAutoDetectSpecialty);
