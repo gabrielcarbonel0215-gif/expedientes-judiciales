@@ -70,6 +70,7 @@ button {
    1. PANTALLA DE BIENVENIDA (SELECTOR DE PERSONAS)
    ========================================================= */
 .welcome-screen {
+  position: relative;
   min-height: 100vh;
   display: flex;
   align-items: center;
@@ -77,6 +78,34 @@ button {
   padding: 48px 24px;
   background: #FFFFFF;
   animation: fadeIn 0.25s ease;
+}
+
+.btn-welcome-edit {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 9999px;
+  background: #F2F2F7;
+  color: #3A3A3C;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.btn-welcome-edit:hover {
+  background: #E5E5EA;
+}
+
+.btn-welcome-edit.is-active {
+  background: #007AFF;
+  color: #FFFFFF;
+  border-color: #007AFF;
 }
 
 .welcome-container {
@@ -164,7 +193,16 @@ button {
   justify-content: center;
   color: #C7C7CC;
   background: transparent;
-  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.85);
+  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
+}
+
+.welcome-screen.is-editing-personas .btn-delete-persona {
+  opacity: 1;
+  pointer-events: auto;
+  transform: scale(1);
 }
 
 .btn-delete-persona:hover {
@@ -228,8 +266,16 @@ button {
   justify-content: center;
   cursor: pointer;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
-  opacity: 0.9;
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.85);
   transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.welcome-screen.is-editing-personas .btn-edit-avatar {
+  opacity: 0.96;
+  pointer-events: auto;
+  transform: scale(1);
 }
 
 .btn-edit-avatar:hover {

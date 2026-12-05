@@ -14,7 +14,7 @@ import {
   syncWithCloud,
   updateExpediente,
   updatePersonaAvatar
-} from './api.js?v=20261205-19';
+} from './api.js?v=20261205-20';
 import {
   AVATAR_EMOJIS,
   AVATAR_GRADIENTS,
@@ -25,7 +25,7 @@ import {
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261205-19';
+} from './ui.js?v=20261205-20';
 import {
   buildWhatsAppUrl,
   detectEspecialidad,
@@ -36,7 +36,7 @@ import {
   matchesGrupoSection,
   parseWorkbookSheets,
   readExcelWorkbook
-} from './utils.js?v=20261205-19';
+} from './utils.js?v=20261205-20';
 
 // PIN de seguridad para eliminar perfiles de encargado desde la pantalla inicial
 const DELETE_PROFILE_PIN = '1234';
@@ -403,6 +403,22 @@ const avatarMonogramPalette = document.getElementById('avatarMonogramPalette');
 const avatarEmojiGrid = document.getElementById('avatarEmojiGrid');
 const avatarCustomEmoji = document.getElementById('avatarCustomEmoji');
 const avatarEmojiPalette = document.getElementById('avatarEmojiPalette');
+const btnToggleWelcomeEdit = document.getElementById('btnToggleWelcomeEdit');
+const btnToggleWelcomeEditText = document.getElementById('btnToggleWelcomeEditText');
+
+let welcomeEditMode = false;
+
+function setWelcomeEditMode(enabled) {
+  welcomeEditMode = Boolean(enabled);
+  welcomeScreen.classList.toggle('is-editing-personas', welcomeEditMode);
+  if (btnToggleWelcomeEdit) {
+    btnToggleWelcomeEdit.classList.toggle('is-active', welcomeEditMode);
+    btnToggleWelcomeEdit.setAttribute('aria-pressed', String(welcomeEditMode));
+  }
+  if (btnToggleWelcomeEditText) {
+    btnToggleWelcomeEditText.textContent = welcomeEditMode ? 'Listo' : 'Editar';
+  }
+}
 
 const avatarDraft = {
   personaId: null,
@@ -590,6 +606,7 @@ function enterWorkspace(personaId, { skipHistory = false } = {}) {
 
   applyAvatarToElement(activePersonaAvatar, persona);
   activePersonaName.textContent = persona.nombre;
+  setWelcomeEditMode(false);
 
   welcomeScreen.classList.add('hidden');
   appShell.classList.remove('hidden');
@@ -1191,7 +1208,11 @@ async function loadData() {
 }
 
 function bindEvents() {
-  // Welcome Screen: Select Persona, Edit Avatar, Delete Persona or Add Persona
+  // Welcome Screen: Toggle Edit Mode, Select Persona, Edit Avatar, Delete Persona or Add Persona
+  btnToggleWelcomeEdit.addEventListener('click', () => {
+    setWelcomeEditMode(!welcomeEditMode);
+  });
+
   personasGrid.addEventListener('click', (e) => {
     const editAvatarBtn = e.target.closest('[data-action="edit-avatar"]');
     if (editAvatarBtn) {
@@ -1211,6 +1232,10 @@ function bindEvents() {
     }
     const card = e.target.closest('[data-persona-id]');
     if (card) {
+      if (welcomeEditMode && e.target.closest('.persona-avatar-wrap')) {
+        openAvatarModal(card.dataset.personaId);
+        return;
+      }
       enterWorkspace(card.dataset.personaId);
     }
   });

@@ -7,11 +7,18 @@
   <meta name="description" content="Aplicación minimalista estilo Apple para la gestión y seguimiento de expedientes judiciales." />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&family=Instrument+Sans:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261205-19" />
+  <link rel="stylesheet" href="styles.css?v=20261205-20" />
 </head>
 <body>
   <!-- 1. Pantalla de Inicio: Selector de Personas -->
   <section class="welcome-screen" id="welcomeScreen" aria-label="Selector de encargado">
+    <button type="button" class="btn-welcome-edit" id="btnToggleWelcomeEdit" aria-pressed="false" title="Editar perfiles y avatares">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 20h9"></path>
+        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+      </svg>
+      <span id="btnToggleWelcomeEditText">Editar</span>
+    </button>
     <div class="welcome-container">
       <header class="welcome-header">
         <div class="welcome-heading-glow" aria-hidden="true"></div>
@@ -762,6 +769,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20261205-19"></script>
+  <script type="module" src="js/app.js?v=20261205-20"></script>
 </body>
 </html>
