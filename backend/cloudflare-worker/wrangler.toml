@@ -1,0 +1,12 @@
+name = "expedientes-judiciales-api"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "expedientes-judiciales-db"
+database_id = "REEMPLAZAR_CON_TU_DATABASE_ID"
+
+# Secretos requeridos (configurar con `wrangler secret put`, NO guardar en este archivo):
+#   npx wrangler secret put API_SECRET
+#   npx wrangler secret put SHEETS_WEBHOOK_URL

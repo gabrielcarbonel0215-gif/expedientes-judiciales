@@ -1,12 +1,18 @@
 import {
   bulkImportExpedientes,
+  clearCloudConfig,
   clearExpedientesForPersona,
   createExpediente,
   createPersona,
   deleteExpediente,
-  fetchExpedientes,
   fetchPersonas,
-  isGoogleSheetsMode,
+  getCachedExpedientes,
+  getCloudConfig,
+  getSyncState,
+  isCloudMode,
+  subscribeSyncStatus,
+  syncWithCloud,
+  testAndSaveCloudConfig,
   updateExpediente
 } from './api.js';
 import {
@@ -55,8 +61,14 @@ const addPersonaModal = document.getElementById('addPersonaModal');
 const addPersonaForm = document.getElementById('addPersonaForm');
 
 // Topbar & Sidebar
-const syncStatus = document.getElementById('syncStatus');
+const btnCloudConfig = document.getElementById('btnCloudConfig');
+const syncSpinner = document.getElementById('syncSpinner');
 const syncStatusText = document.getElementById('syncStatusText');
+const btnManualSync = document.getElementById('btnManualSync');
+const btnWelcomeCloudConfig = document.getElementById('btnWelcomeCloudConfig');
+const welcomeSyncSpinner = document.getElementById('welcomeSyncSpinner');
+const welcomeSyncText = document.getElementById('welcomeSyncText');
+const btnWelcomeManualSync = document.getElementById('btnWelcomeManualSync');
 const activePersonaAvatar = document.getElementById('activePersonaAvatar');
 const activePersonaName = document.getElementById('activePersonaName');
 const sidebar = document.getElementById('sidebar');
@@ -125,13 +137,64 @@ const clearBackdrop = document.getElementById('clearBackdrop');
 const clearListModal = document.getElementById('clearListModal');
 const clearModalText = document.getElementById('clearModalText');
 
-function initSyncBadge() {
-  if (isGoogleSheetsMode()) {
-    syncStatus.classList.add('is-sheets');
-    syncStatusText.textContent = 'Google Sheets';
+// Cloud Config Modal Controls
+const cloudBackdrop = document.getElementById('cloudBackdrop');
+const cloudModal = document.getElementById('cloudModal');
+const cloudConfigForm = document.getElementById('cloudConfigForm');
+const cloudConnectionInfo = document.getElementById('cloudConnectionInfo');
+const modalCloudSummary = document.getElementById('modalCloudSummary');
+const cloudWorkerUrl = document.getElementById('cloud_worker_url');
+const cloudApiKey = document.getElementById('cloud_api_key');
+const btnToggleApiKey = document.getElementById('btnToggleApiKey');
+const btnDisconnectCloud = document.getElementById('btnDisconnectCloud');
+const btnSaveCloudConfig = document.getElementById('btnSaveCloudConfig');
+
+const STATUS_CLASSES = ['is-local', 'is-synced', 'is-syncing', 'is-pending', 'is-error'];
+
+function applyStatusClasses(el, mode) {
+  if (!el) return;
+  el.classList.remove(...STATUS_CLASSES);
+  el.classList.add(`is-${mode}`);
+}
+
+function formatLastSyncLabel(iso) {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+function updateSyncUi(syncState) {
+  const configured = isCloudMode();
+  const isSyncing = syncState.mode === 'syncing';
+
+  applyStatusClasses(btnCloudConfig, syncState.mode);
+  const dot = btnCloudConfig.querySelector('.sync-dot');
+  if (dot) dot.classList.toggle('hidden', isSyncing);
+  syncSpinner.classList.toggle('hidden', !isSyncing);
+  syncStatusText.textContent = syncState.message;
+
+  applyStatusClasses(btnWelcomeCloudConfig, syncState.mode);
+  const welcomeDot = btnWelcomeCloudConfig.querySelector('.sync-dot');
+  if (welcomeDot) welcomeDot.classList.toggle('hidden', isSyncing);
+  welcomeSyncSpinner.classList.toggle('hidden', !isSyncing);
+  welcomeSyncText.textContent =
+    syncState.mode === 'local' ? 'Modo Local · Configurar Nube' : syncState.message;
+
+  [btnManualSync, btnWelcomeManualSync].forEach((btn) => {
+    btn.classList.toggle('hidden', !configured);
+    btn.classList.toggle('is-spinning', isSyncing);
+    btn.disabled = isSyncing;
+  });
+
+  applyStatusClasses(cloudConnectionInfo, syncState.mode);
+  if (!configured) {
+    modalCloudSummary.textContent = 'Sin conexión configurada (Modo Local)';
   } else {
-    syncStatus.classList.remove('is-sheets');
-    syncStatusText.textContent = 'Modo Local';
+    const timeLabel = formatLastSyncLabel(syncState.lastSyncAt);
+    modalCloudSummary.textContent = timeLabel
+      ? `${syncState.message} · Última sync: ${timeLabel}`
+      : syncState.message;
   }
 }
 
@@ -224,6 +287,27 @@ function closeAllModalsSilently() {
   if (!addPersonaModal.classList.contains('hidden')) closeAddPersonaModal(true);
   if (!importModal.classList.contains('hidden')) closeImportModal(true);
   if (!clearListModal.classList.contains('hidden')) closeClearModal(true);
+  if (!cloudModal.classList.contains('hidden')) closeCloudModal(true);
+}
+
+function openCloudModal() {
+  const cfg = getCloudConfig();
+  cloudWorkerUrl.value = cfg.workerUrl || '';
+  cloudApiKey.value = cfg.apiKey || '';
+  cloudApiKey.type = 'password';
+  btnToggleApiKey.textContent = 'Ver';
+  btnDisconnectCloud.classList.toggle('hidden', !isCloudMode());
+
+  cloudBackdrop.classList.remove('hidden');
+  cloudModal.classList.remove('hidden');
+  pushModalHistory('cloud');
+  cloudWorkerUrl.focus();
+}
+
+function closeCloudModal(silent = false) {
+  cloudBackdrop.classList.add('hidden');
+  cloudModal.classList.add('hidden');
+  if (!silent) popModalHistory('cloud');
 }
 
 function enterWorkspace(personaId, { skipHistory = false } = {}) {
@@ -494,6 +578,24 @@ function closeClearModal(silent = false) {
   if (!silent) popModalHistory('clear');
 }
 
+function applySyncFeedback(res, successMessage) {
+  if (res?.hadConflicts && Array.isArray(res.records)) {
+    state.expedientes = res.records;
+    refreshWorkspace();
+    showToast('Se conservó una versión más reciente desde la nube');
+    return;
+  }
+  if (res?.isAuthError) {
+    showToast('API Key inválida: revisa la Configuración de Nube');
+    return;
+  }
+  if (res && !res.synced && !res.localOnly) {
+    showToast(`${successMessage} (pendiente de sincronizar)`);
+    return;
+  }
+  showToast(successMessage);
+}
+
 // Inline Table/Card Actions
 async function handleToggleRevisado(id, checked) {
   const idx = state.expedientes.findIndex((exp) => exp.id === id);
@@ -509,12 +611,18 @@ async function handleToggleRevisado(id, checked) {
   refreshWorkspace();
 
   try {
-    await updateExpediente(updated);
-    showToast(checked ? `Revisado hoy (${updated.fecha_revision})` : 'Marcado como sin revisar');
+    const res = await updateExpediente(updated);
+    if (res?.record) {
+      const pos = state.expedientes.findIndex((exp) => exp.id === res.record.id);
+      if (pos !== -1) state.expedientes[pos] = res.record;
+    }
+    applySyncFeedback(
+      res,
+      checked ? `Revisado hoy (${updated.fecha_revision})` : 'Marcado como sin revisar'
+    );
   } catch (err) {
     console.error(err);
     showToast('Error al actualizar estado');
-    await loadData();
   }
 }
 
@@ -531,12 +639,18 @@ async function handleTogglePendiente(id) {
   refreshWorkspace();
 
   try {
-    await updateExpediente(updated);
-    showToast(updated.pendiente ? 'Marcado como pendiente' : 'Pendiente desactivado');
+    const res = await updateExpediente(updated);
+    if (res?.record) {
+      const pos = state.expedientes.findIndex((exp) => exp.id === res.record.id);
+      if (pos !== -1) state.expedientes[pos] = res.record;
+    }
+    applySyncFeedback(
+      res,
+      updated.pendiente ? 'Marcado como pendiente' : 'Pendiente desactivado'
+    );
   } catch (err) {
     console.error(err);
     showToast('Error al actualizar pendiente');
-    await loadData();
   }
 }
 
@@ -593,21 +707,40 @@ function setupListInteractions(container) {
   });
 }
 
-async function loadData() {
-  state.personas = fetchPersonas();
-  loadingBar.classList.remove('hidden');
+function refreshActiveView() {
+  if (state.activePersonaId) {
+    refreshWorkspace();
+  } else {
+    renderPersonasGrid(state.personas, state.expedientes);
+  }
+}
+
+async function triggerManualSync() {
+  if (!isCloudMode()) {
+    openCloudModal();
+    return;
+  }
   try {
-    state.expedientes = await fetchExpedientes();
+    const res = await syncWithCloud({ throwOnError: true });
+    state.personas = fetchPersonas();
+    state.expedientes = res.records;
+    refreshActiveView();
+    showToast(`Sincronizado (${res.records.length} expedientes)`);
   } catch (err) {
     console.error(err);
-    showToast('Error al cargar expedientes');
-  } finally {
-    loadingBar.classList.add('hidden');
+    showToast(err?.message || 'Error al sincronizar con la nube');
   }
+}
+
+async function loadData() {
+  // 1. Carga instantánea desde caché localStorage
+  state.personas = fetchPersonas();
+  state.expedientes = getCachedExpedientes();
   renderPersonasGrid(state.personas, state.expedientes);
 
   const hash = window.location.hash || '';
   const profileMatch = hash.match(/^#\/perfil\/(.+)$/);
+  let enteredFromHash = false;
   if (profileMatch) {
     const targetName = decodeURIComponent(profileMatch[1]).trim().toLowerCase();
     const matchedPersona = state.personas.find(
@@ -620,13 +753,31 @@ async function loadData() {
         buildProfileHash(matchedPersona)
       );
       enterWorkspace(matchedPersona.id, { skipHistory: true });
-      return;
+      enteredFromHash = true;
     }
   }
 
-  window.history.replaceState({ view: 'welcome' }, '', '#/');
-  if (state.activePersonaId) {
-    refreshWorkspace();
+  if (!enteredFromHash) {
+    window.history.replaceState({ view: 'welcome' }, '', '#/');
+  }
+
+  // 2. Sincronización automática en segundo plano con Cloudflare Worker + D1
+  if (!isCloudMode()) return;
+
+  const showInitialBar = state.expedientes.length === 0 && Boolean(state.activePersonaId);
+  if (showInitialBar) loadingBar.classList.remove('hidden');
+
+  try {
+    const res = await syncWithCloud();
+    state.personas = fetchPersonas();
+    state.expedientes = res.records;
+    refreshActiveView();
+
+    if (res.error && (res.error.status === 401 || res.error.status === 403)) {
+      showToast('API Key inválida: revisa la Configuración de Nube');
+    }
+  } finally {
+    if (showInitialBar) loadingBar.classList.add('hidden');
   }
 }
 
@@ -664,9 +815,54 @@ function bindEvents() {
     showToast(`Encargado "${created.nombre}" agregado`);
   });
 
-  // Switch Persona / Top-left Brand Back Button
+  // Switch Persona / Top-left Brand Back Button & Cloud Config
   document.getElementById('btnSwitchPersona').addEventListener('click', () => returnToWelcome());
   document.getElementById('btnBrandBack').addEventListener('click', () => returnToWelcome());
+  document.getElementById('btnBrandTitleBack').addEventListener('click', () => returnToWelcome());
+
+  btnCloudConfig.addEventListener('click', openCloudModal);
+  btnWelcomeCloudConfig.addEventListener('click', openCloudModal);
+  btnManualSync.addEventListener('click', triggerManualSync);
+  btnWelcomeManualSync.addEventListener('click', triggerManualSync);
+
+  document.getElementById('btnCloseCloudModal').addEventListener('click', () => closeCloudModal());
+  document.getElementById('btnCancelCloudModal').addEventListener('click', () => closeCloudModal());
+  cloudBackdrop.addEventListener('click', () => closeCloudModal());
+
+  btnToggleApiKey.addEventListener('click', () => {
+    const isHidden = cloudApiKey.type === 'password';
+    cloudApiKey.type = isHidden ? 'text' : 'password';
+    btnToggleApiKey.textContent = isHidden ? 'Ocultar' : 'Ver';
+  });
+
+  btnDisconnectCloud.addEventListener('click', () => {
+    clearCloudConfig();
+    closeCloudModal();
+    showToast('Nube desconectada. Usando almacenamiento local');
+  });
+
+  cloudConfigForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    btnSaveCloudConfig.disabled = true;
+    btnSaveCloudConfig.textContent = 'Conectando...';
+    try {
+      const res = await testAndSaveCloudConfig({
+        workerUrl: cloudWorkerUrl.value,
+        apiKey: cloudApiKey.value
+      });
+      state.personas = fetchPersonas();
+      state.expedientes = res.records;
+      refreshActiveView();
+      closeCloudModal();
+      showToast(`Conectado y sincronizado (${res.records.length} expedientes)`);
+    } catch (err) {
+      console.error(err);
+      showToast(err?.message || 'No se pudo conectar al Cloudflare Worker');
+    } finally {
+      btnSaveCloudConfig.disabled = false;
+      btnSaveCloudConfig.textContent = 'Guardar y sincronizar';
+    }
+  });
 
   // Sidebar Navigation & Mobile Toggle
   document.getElementById('btnToggleSidebar').addEventListener('click', openSidebarMobile);
@@ -790,17 +986,20 @@ function bindEvents() {
 
     try {
       if (state.editingId) {
-        const updated = await updateExpediente(payload);
+        const res = await updateExpediente(payload);
+        const updated = res.record;
         const idx = state.expedientes.findIndex((exp) => exp.id === updated.id);
         if (idx !== -1) state.expedientes[idx] = updated;
-        showToast('Cambios guardados');
+        refreshWorkspace();
+        closeExpedienteModal();
+        applySyncFeedback(res, 'Cambios guardados');
       } else {
-        const created = await createExpediente(payload);
-        state.expedientes.unshift(created);
-        showToast('Expediente agregado');
+        const res = await createExpediente(payload);
+        state.expedientes.unshift(res.record);
+        refreshWorkspace();
+        closeExpedienteModal();
+        applySyncFeedback(res, 'Expediente agregado');
       }
-      refreshWorkspace();
-      closeExpedienteModal();
     } catch (err) {
       console.error(err);
       showToast('Error al guardar expediente');
@@ -819,11 +1018,11 @@ function bindEvents() {
     if (!state.editingId) return;
     const idToDelete = state.editingId;
     try {
-      await deleteExpediente(idToDelete);
+      const res = await deleteExpediente(idToDelete);
       state.expedientes = state.expedientes.filter((exp) => exp.id !== idToDelete);
       refreshWorkspace();
       closeExpedienteModal();
-      showToast('Expediente eliminado');
+      applySyncFeedback(res, 'Expediente eliminado');
     } catch (err) {
       console.error(err);
       showToast('Error al eliminar expediente');
@@ -905,10 +1104,15 @@ function bindEvents() {
       });
       refreshWorkspace();
       closeImportModal();
-      showToast(
+      const baseMsg =
         count === 1
           ? 'Se importó 1 expediente correctamente'
-          : `Se importaron ${count} expedientes correctamente`
+          : `Se importaron ${count} expedientes correctamente`;
+      const syncMode = getSyncState().mode;
+      showToast(
+        syncMode === 'pending' || syncMode === 'error'
+          ? `${baseMsg} (pendiente de sincronizar)`
+          : baseMsg
       );
     } catch (err) {
       console.error(err);
@@ -930,7 +1134,12 @@ function bindEvents() {
       state.especialidad = 'Todas';
       refreshWorkspace();
       closeClearModal();
-      showToast('Lista vaciada correctamente');
+      const syncMode = getSyncState().mode;
+      showToast(
+        syncMode === 'pending' || syncMode === 'error'
+          ? 'Lista vaciada localmente (pendiente de sincronizar)'
+          : 'Lista vaciada correctamente'
+      );
     } catch (err) {
       console.error(err);
       showToast('Error al vaciar la lista');
@@ -948,6 +1157,7 @@ function bindEvents() {
       if (!addPersonaModal.classList.contains('hidden')) closeAddPersonaModal();
       if (!importModal.classList.contains('hidden')) closeImportModal();
       if (!clearListModal.classList.contains('hidden')) closeClearModal();
+      if (!cloudModal.classList.contains('hidden')) closeCloudModal();
     }
   });
 
@@ -970,6 +1180,6 @@ function bindEvents() {
 }
 
 // Init
-initSyncBadge();
+subscribeSyncStatus(updateSyncUi);
 bindEvents();
 loadData();

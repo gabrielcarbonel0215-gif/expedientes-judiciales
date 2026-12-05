@@ -195,6 +195,39 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+.welcome-cloud-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.cloud-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  border-radius: 9999px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.cloud-pill:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  border-color: #9CA3AF;
+}
+
+.cloud-pill-sync {
+  color: var(--apple-blue);
+}
+
 /* Mini Modal: Agregar Persona */
 .mini-modal {
   position: fixed;
@@ -288,12 +321,15 @@ button {
 .brand {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 8px;
 }
 
 .brand-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   cursor: pointer;
-  padding: 5px 10px 5px 6px;
+  padding: 5px 6px;
   margin-left: -6px;
   border-radius: 12px;
   text-align: left;
@@ -313,7 +349,7 @@ button {
   align-items: center;
   justify-content: center;
   color: var(--text-secondary);
-  margin-right: -3px;
+  margin-right: -2px;
   transition: transform 0.15s ease, color 0.15s ease;
 }
 
@@ -325,6 +361,18 @@ button {
 .brand-text {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+
+.brand-title-btn {
+  padding: 0;
+  text-align: left;
+  line-height: 1;
+}
+
+.brand-title-btn:hover .brand-title {
+  color: var(--apple-blue);
 }
 
 .brand-icon {
@@ -344,28 +392,105 @@ button {
   font-family: var(--font-display);
   font-size: 16px;
   font-weight: 700;
-  line-height: 22px;
+  line-height: 20px;
   color: var(--text-primary);
+  transition: color 0.15s ease;
+}
+
+.sync-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .sync-status {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  padding: 2px 7px 2px 0;
+  border-radius: 9999px;
   font-size: 0.72rem;
   color: var(--text-secondary);
   font-weight: 500;
+  transition: background-color 0.15s ease, color 0.15s ease, padding 0.15s ease;
+}
+
+.sync-status:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  padding: 2px 7px;
+}
+
+.sync-gear-icon {
+  opacity: 0.65;
+  flex-shrink: 0;
+}
+
+.sync-status:hover .sync-gear-icon {
+  opacity: 1;
 }
 
 .sync-dot {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--apple-blue);
+  background: #8E8E93;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.sync-status.is-sheets .sync-dot {
-  background: var(--apple-blue);
+.is-synced .sync-dot {
+  background: var(--apple-green);
+  box-shadow: 0 0 0 2px rgba(52, 199, 89, 0.2);
+}
+
+.is-pending .sync-dot {
+  background: #FF9500;
+  box-shadow: 0 0 0 2px rgba(255, 149, 0, 0.2);
+}
+
+.is-error .sync-dot {
+  background: #FF3B30;
+  box-shadow: 0 0 0 2px rgba(255, 59, 48, 0.18);
+}
+
+.sync-mini-spinner {
+  width: 10px;
+  height: 10px;
+  border: 1.8px solid rgba(0, 74, 198, 0.22);
+  border-top-color: var(--apple-blue);
+  border-radius: 50%;
+  flex-shrink: 0;
+  animation: spin 0.65s linear infinite;
+}
+
+.btn-sync-now {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-sync-now:hover:not(:disabled) {
+  background: var(--bg-surface);
+  color: var(--apple-blue);
+  border-color: var(--apple-blue);
+}
+
+.btn-sync-now:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.is-spinning .sync-refresh-icon {
+  animation: spin 0.75s linear infinite;
 }
 
 .topbar-actions {
@@ -1309,6 +1434,64 @@ button {
   font-size: 0.875rem;
 }
 
+/* Cloud Config Modal */
+.cloud-modal {
+  width: min(470px, calc(100vw - 32px));
+}
+
+.cloud-status-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.cloud-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.api-key-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cloud-help-text {
+  margin: 12px 4px 0;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.cloud-help-text code {
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  background: rgba(17, 24, 39, 0.06);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+
+.cloud-modal-footer {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.cloud-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
 .btn-primary:disabled {
   opacity: 0.45;
   cursor: not-allowed;
@@ -1734,6 +1917,14 @@ button {
 @media (max-width: 640px) {
   .topbar-inner {
     padding: 0 14px;
+  }
+
+  .sync-now-label {
+    display: none;
+  }
+
+  .btn-sync-now {
+    padding: 3px 6px;
   }
 
   .export-group,
