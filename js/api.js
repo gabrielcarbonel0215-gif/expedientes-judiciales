@@ -1,4 +1,4 @@
-import { detectEspecialidad, generateId } from './utils.js?v=20261205-9';
+import { detectEspecialidad, generateId } from './utils.js?v=20261205-10';
 
 export const DEFAULT_WORKER_URL = 'https://expedientes-judiciales-api.savialex.workers.dev';
 
@@ -267,7 +267,7 @@ export async function createGrupo(nombre) {
   return cleanName;
 }
 
-function reconcileGruposFromServer(serverGrupos, serverExpedientes) {
+function reconcileGruposFromServer(serverGrupos) {
   const byLower = new Map();
   for (const g of DEFAULT_GRUPOS) {
     byLower.set(g.toLowerCase(), g);
@@ -275,12 +275,6 @@ function reconcileGruposFromServer(serverGrupos, serverExpedientes) {
   for (const sg of serverGrupos || []) {
     const clean = String(sg?.nombre || '').trim();
     if (clean) byLower.set(clean.toLowerCase(), clean);
-  }
-  for (const exp of serverExpedientes || []) {
-    const clean = String(exp?.grupo || '').trim();
-    if (clean && !byLower.has(clean.toLowerCase())) {
-      byLower.set(clean.toLowerCase(), clean);
-    }
   }
   for (const pending of Object.values(readGruposOutbox())) {
     const clean = String(pending?.nombre || '').trim();
@@ -523,7 +517,7 @@ async function workerFetch(path, { method = 'GET', body = null } = {}) {
 
 function applyServerReconciliation(serverActiveRecords, serverPersonas, serverGrupos) {
   const personas = reconcilePersonasFromServer(serverPersonas, serverActiveRecords);
-  const grupos = reconcileGruposFromServer(serverGrupos, serverActiveRecords);
+  const grupos = reconcileGruposFromServer(serverGrupos);
   const byId = new Map();
 
   for (const raw of serverActiveRecords) {
