@@ -1,6 +1,42 @@
 /**
- * Utilidades de formato, fechas, sanitización y exportación.
+ * Utilidades de formato, detección de especialidad, fechas, sanitización y exportación.
  */
+
+export const ESPECIALIDADES = [
+  { name: 'Laboral', color: '#007AFF', bg: 'rgba(0, 122, 255, 0.12)' },
+  { name: 'Civil', color: '#34C759', bg: 'rgba(52, 199, 89, 0.14)' },
+  { name: 'Familia', color: '#FF9500', bg: 'rgba(255, 149, 0, 0.14)' },
+  { name: 'Penal', color: '#FF3B30', bg: 'rgba(255, 59, 48, 0.12)' },
+  { name: 'Contencioso Adm.', color: '#AF52DE', bg: 'rgba(175, 82, 222, 0.14)' },
+  { name: 'Constitucional', color: '#5856D6', bg: 'rgba(88, 86, 214, 0.14)' },
+  { name: 'Otros', color: '#8E8E93', bg: 'rgba(142, 142, 147, 0.14)' }
+];
+
+export function getEspecialidadMeta(name) {
+  return ESPECIALIDADES.find((e) => e.name === name) || ESPECIALIDADES[ESPECIALIDADES.length - 1];
+}
+
+/**
+ * Detecta automáticamente la especialidad general leyendo la nomenclatura del expediente
+ * y, en caso de -LA-, verificando si la materia indica Contencioso / Administrativa.
+ */
+export function detectEspecialidad(expediente = '', materia = '') {
+  const exp = String(expediente).toUpperCase();
+  const mat = String(materia).toUpperCase();
+
+  if (exp.includes('-LA-')) {
+    if (mat.includes('CONTENCIOSO') || mat.includes('ADMINISTRATIV')) {
+      return 'Contencioso Adm.';
+    }
+    return 'Laboral';
+  }
+  if (exp.includes('-CI-')) return 'Civil';
+  if (exp.includes('-FC-') || exp.includes('-FT-') || exp.includes('-FA-')) return 'Familia';
+  if (exp.includes('-PE-')) return 'Penal';
+  if (exp.includes('-CA-')) return 'Contencioso Adm.';
+  if (exp.includes('-DC-') || exp.includes('-CO-')) return 'Constitucional';
+  return 'Otros';
+}
 
 export function getTodayFormatted() {
   const now = new Date();
@@ -10,9 +46,6 @@ export function getTodayFormatted() {
   return `${dd}/${mm}/${yyyy}`;
 }
 
-/**
- * Formatea entrada numérica progresiva a DD/MM/YYYY mientras el usuario escribe.
- */
 export function formatDateInputMask(value) {
   const digits = String(value || '').replace(/\D/g, '').slice(0, 8);
   if (digits.length <= 2) return digits;
@@ -20,9 +53,6 @@ export function formatDateInputMask(value) {
   return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
 }
 
-/**
- * Escapa HTML para evitar inyección XSS al renderizar texto de usuario.
- */
 export function escapeHtml(str) {
   if (str === null || str === undefined) return '';
   return String(str)
@@ -33,10 +63,6 @@ export function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-/**
- * Construye URL de WhatsApp limpiando caracteres no numéricos.
- * Si tiene 9 dígitos y empieza con 9 (formato móvil Perú), antepone 51.
- */
 export function buildWhatsAppUrl(phone) {
   const digits = String(phone || '').replace(/\D/g, '');
   if (!digits) return '';
@@ -53,6 +79,7 @@ export function generateId() {
 
 const EXPORT_FIELDS = [
   'expediente',
+  'especialidad',
   'materia',
   'juzgado_sala',
   'especialista_legal',
@@ -64,7 +91,8 @@ const EXPORT_FIELDS = [
   'fecha_revision',
   'ultima_resolucion',
   'fecha_ultima',
-  'notas'
+  'notas',
+  'encargado'
 ];
 
 export function exportAsJson(records) {
@@ -90,7 +118,6 @@ export function exportAsCsv(records) {
     }).join(',')
   );
 
-  // BOM UTF-8 para compatibilidad directa con Excel en español
   const csvContent = '\uFEFF' + [header, ...rows].join('\r\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   triggerDownload(blob, `expedientes_${getDateSlug()}.csv`);

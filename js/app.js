@@ -1,52 +1,97 @@
 import {
   createExpediente,
+  createPersona,
   deleteExpediente,
   fetchExpedientes,
+  fetchPersonas,
   isGoogleSheetsMode,
   updateExpediente
 } from './api.js';
-import { renderExpedientes, renderKpis, showToast } from './ui.js';
+import {
+  renderExpedientes,
+  renderKpis,
+  renderPersonasGrid,
+  renderSidebar,
+  showToast
+} from './ui.js';
 import {
   buildWhatsAppUrl,
+  detectEspecialidad,
   exportAsCsv,
   exportAsJson,
   formatDateInputMask,
+  getEspecialidadMeta,
   getTodayFormatted
 } from './utils.js';
 
 const state = {
+  personas: [],
+  activePersonaId: null,
   expedientes: [],
+  especialidad: 'Todas',
   filter: 'todos',
   search: '',
-  selectedId: null
+  editingId: null,
+  manualSpecialtyOverride: false
 };
 
-// DOM Elements
+// Views
+const welcomeScreen = document.getElementById('welcomeScreen');
+const appShell = document.getElementById('appShell');
+const personasGrid = document.getElementById('personasGrid');
+
+// Add Persona Modal
+const personaBackdrop = document.getElementById('personaBackdrop');
+const addPersonaModal = document.getElementById('addPersonaModal');
+const addPersonaForm = document.getElementById('addPersonaForm');
+
+// Topbar & Sidebar
+const syncStatus = document.getElementById('syncStatus');
+const syncStatusText = document.getElementById('syncStatusText');
+const activePersonaAvatar = document.getElementById('activePersonaAvatar');
+const activePersonaName = document.getElementById('activePersonaName');
+const sidebar = document.getElementById('sidebar');
+const sidebarBackdrop = document.getElementById('sidebarBackdrop');
+const sidebarNav = document.getElementById('sidebarNav');
+const workspaceTitle = document.getElementById('workspaceTitle');
+const workspaceSubtitle = document.getElementById('workspaceSubtitle');
+
+// Toolbar & List
 const searchInput = document.getElementById('searchInput');
 const btnClearSearch = document.getElementById('btnClearSearch');
 const segmentButtons = document.querySelectorAll('.segment-btn');
 const loadingBar = document.getElementById('loadingBar');
-const syncStatus = document.getElementById('syncStatus');
-const syncStatusText = document.getElementById('syncStatusText');
 
-// New Modal Elements
+// Wide Modal (Create / Edit)
 const modalBackdrop = document.getElementById('modalBackdrop');
-const newModal = document.getElementById('newModal');
-const newForm = document.getElementById('newForm');
-const newRevisadoInput = document.getElementById('new_revisado');
-const newFechaRevisionInput = document.getElementById('new_fecha_revision');
+const expedienteModal = document.getElementById('expedienteModal');
+const expedienteForm = document.getElementById('expedienteForm');
+const modalTitle = document.getElementById('modalTitle');
+const modalSubtitle = document.getElementById('modalSubtitle');
+const modalSpecialtyBadge = document.getElementById('modalSpecialtyBadge');
+const btnSubmitModal = document.getElementById('btnSubmitModal');
 
-// Edit Drawer Elements
-const drawerBackdrop = document.getElementById('drawerBackdrop');
-const editDrawer = document.getElementById('editDrawer');
-const editForm = document.getElementById('editForm');
-const editRevisadoInput = document.getElementById('edit_revisado');
-const editFechaRevisionInput = document.getElementById('edit_fecha_revision');
-const editPhoneInput = document.getElementById('edit_telefono_demandante');
-const drawerCopyPhone = document.getElementById('drawerCopyPhone');
-const drawerWhatsapp = document.getElementById('drawerWhatsapp');
+const fieldId = document.getElementById('field_id');
+const fieldExpediente = document.getElementById('field_expediente');
+const fieldEspecialidad = document.getElementById('field_especialidad');
+const fieldMateria = document.getElementById('field_materia');
+const fieldJuzgado = document.getElementById('field_juzgado_sala');
+const fieldEspecialista = document.getElementById('field_especialista_legal');
+const fieldDemandante = document.getElementById('field_demandante');
+const fieldDemandado = document.getElementById('field_demandado');
+const fieldTelefono = document.getElementById('field_telefono_demandante');
+const fieldUltimaRes = document.getElementById('field_ultima_resolucion');
+const fieldFechaUltima = document.getElementById('field_fecha_ultima');
+const fieldFechaRevision = document.getElementById('field_fecha_revision');
+const fieldNotas = document.getElementById('field_notas');
+const fieldRevisado = document.getElementById('field_revisado');
+const fieldPendiente = document.getElementById('field_pendiente');
 
-// Delete Confirmation Elements
+const modalCopyPhone = document.getElementById('modalCopyPhone');
+const modalWhatsapp = document.getElementById('modalWhatsapp');
+
+// Delete Controls
+const modalDeleteZone = document.getElementById('modalDeleteZone');
 const btnAskDelete = document.getElementById('btnAskDelete');
 const deleteConfirm = document.getElementById('deleteConfirm');
 const btnCancelDelete = document.getElementById('btnCancelDelete');
@@ -62,10 +107,21 @@ function initSyncBadge() {
   }
 }
 
+function getPersonaExpedientes() {
+  return state.expedientes.filter((item) => item.encargado === state.activePersonaId);
+}
+
+function getSpecialtyExpedientes() {
+  const personaItems = getPersonaExpedientes();
+  if (state.especialidad === 'Todas') return personaItems;
+  return personaItems.filter((item) => item.especialidad === state.especialidad);
+}
+
 function getFilteredExpedientes() {
+  const scoped = getSpecialtyExpedientes();
   const query = state.search.trim().toLowerCase();
 
-  return state.expedientes.filter((item) => {
+  return scoped.filter((item) => {
     if (state.filter === 'pendientes' && !item.pendiente) return false;
     if (state.filter === 'revisados' && !item.revisado) return false;
     if (state.filter === 'sin_revisar' && item.revisado) return false;
@@ -74,6 +130,7 @@ function getFilteredExpedientes() {
 
     const searchable = [
       item.expediente,
+      item.especialidad,
       item.demandante,
       item.demandado,
       item.materia,
@@ -86,48 +143,96 @@ function getFilteredExpedientes() {
   });
 }
 
-function refreshView() {
-  renderKpis(state.expedientes);
+function refreshWorkspace() {
+  if (!state.activePersonaId) return;
+  const persona = state.personas.find((p) => p.id === state.activePersonaId);
+  const personaItems = getPersonaExpedientes();
+  const specialtyItems = getSpecialtyExpedientes();
+
+  workspaceTitle.textContent =
+    state.especialidad === 'Todas' ? 'Todas las especialidades' : state.especialidad;
+  workspaceSubtitle.textContent = persona
+    ? `Gestionando procesos de ${persona.nombre}`
+    : '';
+
+  renderSidebar(personaItems, state.especialidad);
+  renderKpis(specialtyItems);
   renderExpedientes(getFilteredExpedientes());
 }
 
-async function loadData() {
-  loadingBar.classList.remove('hidden');
-  try {
-    state.expedientes = await fetchExpedientes();
-    refreshView();
-  } catch (err) {
-    console.error(err);
-    showToast('Error al cargar expedientes');
-  } finally {
-    loadingBar.classList.add('hidden');
-  }
+function enterWorkspace(personaId) {
+  const persona = state.personas.find((p) => p.id === personaId);
+  if (!persona) return;
+
+  state.activePersonaId = persona.id;
+  state.especialidad = 'Todas';
+  state.filter = 'todos';
+  state.search = '';
+  searchInput.value = '';
+  btnClearSearch.classList.add('hidden');
+  segmentButtons.forEach((b) => {
+    const isAll = b.dataset.filter === 'todos';
+    b.classList.toggle('active', isAll);
+    b.setAttribute('aria-selected', String(isAll));
+  });
+
+  activePersonaAvatar.textContent = persona.nombre.trim().charAt(0).toUpperCase();
+  activePersonaName.textContent = persona.nombre;
+
+  welcomeScreen.classList.add('hidden');
+  appShell.classList.remove('hidden');
+  refreshWorkspace();
 }
 
-// Modal Controls
-function openNewModal() {
-  newForm.reset();
-  modalBackdrop.classList.remove('hidden');
-  newModal.classList.remove('hidden');
-  document.getElementById('new_expediente').focus();
+function returnToWelcome() {
+  closeSidebarMobile();
+  state.activePersonaId = null;
+  appShell.classList.add('hidden');
+  renderPersonasGrid(state.personas, state.expedientes);
+  welcomeScreen.classList.remove('hidden');
 }
 
-function closeNewModal() {
-  modalBackdrop.classList.add('hidden');
-  newModal.classList.add('hidden');
+function openSidebarMobile() {
+  sidebar.classList.add('is-open');
+  sidebarBackdrop.classList.remove('hidden');
 }
 
-// Drawer Controls
-function updateDrawerPhoneActions(phone) {
+function closeSidebarMobile() {
+  sidebar.classList.remove('is-open');
+  sidebarBackdrop.classList.add('hidden');
+}
+
+// Add Persona Modal
+function openAddPersonaModal() {
+  addPersonaForm.reset();
+  personaBackdrop.classList.remove('hidden');
+  addPersonaModal.classList.remove('hidden');
+  document.getElementById('persona_nombre').focus();
+}
+
+function closeAddPersonaModal() {
+  personaBackdrop.classList.add('hidden');
+  addPersonaModal.classList.add('hidden');
+}
+
+// Wide Modal (Create / Edit)
+function updateModalSpecialtyBadge(espName) {
+  const meta = getEspecialidadMeta(espName);
+  modalSpecialtyBadge.textContent = meta.name;
+  modalSpecialtyBadge.style.background = meta.bg;
+  modalSpecialtyBadge.style.color = meta.color;
+}
+
+function updateModalPhoneActions(phone) {
   const clean = String(phone || '').trim();
   if (clean) {
-    drawerCopyPhone.classList.remove('hidden');
-    drawerWhatsapp.classList.remove('hidden');
-    drawerWhatsapp.href = buildWhatsAppUrl(clean);
+    modalCopyPhone.classList.remove('hidden');
+    modalWhatsapp.classList.remove('hidden');
+    modalWhatsapp.href = buildWhatsAppUrl(clean);
   } else {
-    drawerCopyPhone.classList.add('hidden');
-    drawerWhatsapp.classList.add('hidden');
-    drawerWhatsapp.removeAttribute('href');
+    modalCopyPhone.classList.add('hidden');
+    modalWhatsapp.classList.add('hidden');
+    modalWhatsapp.removeAttribute('href');
   }
 }
 
@@ -136,43 +241,72 @@ function resetDeleteConfirmation() {
   deleteConfirm.classList.add('hidden');
 }
 
-function openEditDrawer(id) {
+function openCreateModal() {
+  state.editingId = null;
+  state.manualSpecialtyOverride = false;
+  expedienteForm.reset();
+  fieldId.value = '';
+
+  const defaultEsp = state.especialidad !== 'Todas' ? state.especialidad : 'Otros';
+  fieldEspecialidad.value = defaultEsp;
+  updateModalSpecialtyBadge(defaultEsp);
+
+  modalTitle.textContent = 'Nuevo Expediente';
+  modalSubtitle.textContent = 'Completa los datos del proceso judicial';
+  btnSubmitModal.textContent = 'Guardar expediente';
+  modalDeleteZone.classList.add('hidden');
+  updateModalPhoneActions('');
+
+  modalBackdrop.classList.remove('hidden');
+  expedienteModal.classList.remove('hidden');
+  fieldExpediente.focus();
+}
+
+function openEditModal(id) {
   const item = state.expedientes.find((exp) => exp.id === id);
   if (!item) return;
 
-  state.selectedId = id;
+  state.editingId = id;
+  state.manualSpecialtyOverride = true;
   resetDeleteConfirmation();
 
-  document.getElementById('drawerTitle').textContent = item.expediente || 'Editar Expediente';
-  document.getElementById('edit_id').value = item.id;
-  document.getElementById('edit_expediente').value = item.expediente;
-  document.getElementById('edit_materia').value = item.materia;
-  document.getElementById('edit_juzgado_sala').value = item.juzgado_sala;
-  document.getElementById('edit_especialista_legal').value = item.especialista_legal;
-  document.getElementById('edit_demandante').value = item.demandante;
-  document.getElementById('edit_demandado').value = item.demandado;
-  editPhoneInput.value = item.telefono_demandante;
-  document.getElementById('edit_ultima_resolucion').value = item.ultima_resolucion;
-  document.getElementById('edit_fecha_ultima').value = item.fecha_ultima;
-  editFechaRevisionInput.value = item.fecha_revision;
-  editRevisadoInput.checked = Boolean(item.revisado);
-  document.getElementById('edit_pendiente').checked = Boolean(item.pendiente);
-  document.getElementById('edit_notas').value = item.notas;
+  modalTitle.textContent = item.expediente || 'Editar Expediente';
+  modalSubtitle.textContent = item.materia || 'Detalles y seguimiento del proceso';
+  btnSubmitModal.textContent = 'Guardar cambios';
+  modalDeleteZone.classList.remove('hidden');
 
-  updateDrawerPhoneActions(item.telefono_demandante);
+  fieldId.value = item.id;
+  fieldExpediente.value = item.expediente;
+  fieldEspecialidad.value = item.especialidad || detectEspecialidad(item.expediente, item.materia);
+  updateModalSpecialtyBadge(fieldEspecialidad.value);
 
-  drawerBackdrop.classList.remove('hidden');
-  editDrawer.classList.remove('hidden');
+  fieldMateria.value = item.materia;
+  fieldJuzgado.value = item.juzgado_sala;
+  fieldEspecialista.value = item.especialista_legal;
+  fieldDemandante.value = item.demandante;
+  fieldDemandado.value = item.demandado;
+  fieldTelefono.value = item.telefono_demandante;
+  fieldUltimaRes.value = item.ultima_resolucion;
+  fieldFechaUltima.value = item.fecha_ultima;
+  fieldFechaRevision.value = item.fecha_revision;
+  fieldNotas.value = item.notas;
+  fieldRevisado.checked = Boolean(item.revisado);
+  fieldPendiente.checked = Boolean(item.pendiente);
+
+  updateModalPhoneActions(item.telefono_demandante);
+
+  modalBackdrop.classList.remove('hidden');
+  expedienteModal.classList.remove('hidden');
 }
 
-function closeEditDrawer() {
-  state.selectedId = null;
-  drawerBackdrop.classList.add('hidden');
-  editDrawer.classList.add('hidden');
+function closeExpedienteModal() {
+  state.editingId = null;
+  modalBackdrop.classList.add('hidden');
+  expedienteModal.classList.add('hidden');
   resetDeleteConfirmation();
 }
 
-// Inline Actions
+// Inline Table/Card Actions
 async function handleToggleRevisado(id, checked) {
   const idx = state.expedientes.findIndex((exp) => exp.id === id);
   if (idx === -1) return;
@@ -184,7 +318,7 @@ async function handleToggleRevisado(id, checked) {
   };
 
   state.expedientes[idx] = updated;
-  refreshView();
+  refreshWorkspace();
 
   try {
     await updateExpediente(updated);
@@ -206,7 +340,7 @@ async function handleTogglePendiente(id) {
   };
 
   state.expedientes[idx] = updated;
-  refreshView();
+  refreshWorkspace();
 
   try {
     await updateExpediente(updated);
@@ -228,7 +362,6 @@ async function copyPhoneToClipboard(phone) {
   }
 }
 
-// Event Delegation for Table & Mobile Cards
 function setupListInteractions(container) {
   container.addEventListener('click', (e) => {
     const copyBtn = e.target.closest('[data-action="copy-phone"]');
@@ -259,7 +392,7 @@ function setupListInteractions(container) {
 
     const rowOrCard = e.target.closest('[data-id]');
     if (rowOrCard) {
-      openEditDrawer(rowOrCard.dataset.id);
+      openEditModal(rowOrCard.dataset.id);
     }
   });
 
@@ -272,19 +405,81 @@ function setupListInteractions(container) {
   });
 }
 
+async function loadData() {
+  state.personas = fetchPersonas();
+  loadingBar.classList.remove('hidden');
+  try {
+    state.expedientes = await fetchExpedientes();
+  } catch (err) {
+    console.error(err);
+    showToast('Error al cargar expedientes');
+  } finally {
+    loadingBar.classList.add('hidden');
+  }
+  renderPersonasGrid(state.personas, state.expedientes);
+  if (state.activePersonaId) {
+    refreshWorkspace();
+  }
+}
+
 function bindEvents() {
+  // Welcome Screen: Select Persona
+  personasGrid.addEventListener('click', (e) => {
+    const card = e.target.closest('[data-persona-id]');
+    if (card) {
+      enterWorkspace(card.dataset.personaId);
+    }
+  });
+
+  // Add Persona Flow
+  document.getElementById('btnOpenAddPersona').addEventListener('click', openAddPersonaModal);
+  document.getElementById('btnClosePersonaModal').addEventListener('click', closeAddPersonaModal);
+  document.getElementById('btnCancelPersonaModal').addEventListener('click', closeAddPersonaModal);
+  personaBackdrop.addEventListener('click', closeAddPersonaModal);
+
+  addPersonaForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const formData = new FormData(addPersonaForm);
+    const nombre = String(formData.get('nombre') || '').trim();
+    if (!nombre) return;
+
+    const created = createPersona({
+      nombre,
+      rol: formData.get('rol')
+    });
+    state.personas.push(created);
+    renderPersonasGrid(state.personas, state.expedientes);
+    closeAddPersonaModal();
+    showToast(`Encargado "${created.nombre}" agregado`);
+  });
+
+  // Switch Persona
+  document.getElementById('btnSwitchPersona').addEventListener('click', returnToWelcome);
+
+  // Sidebar Navigation & Mobile Toggle
+  document.getElementById('btnToggleSidebar').addEventListener('click', openSidebarMobile);
+  sidebarBackdrop.addEventListener('click', closeSidebarMobile);
+
+  sidebarNav.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-especialidad]');
+    if (!btn) return;
+    state.especialidad = btn.dataset.especialidad;
+    closeSidebarMobile();
+    refreshWorkspace();
+  });
+
   // Search
   searchInput.addEventListener('input', (e) => {
     state.search = e.target.value;
     btnClearSearch.classList.toggle('hidden', !state.search);
-    refreshView();
+    refreshWorkspace();
   });
 
   btnClearSearch.addEventListener('click', () => {
     searchInput.value = '';
     state.search = '';
     btnClearSearch.classList.add('hidden');
-    refreshView();
+    refreshWorkspace();
     searchInput.focus();
   });
 
@@ -298,125 +493,104 @@ function bindEvents() {
       btn.classList.add('active');
       btn.setAttribute('aria-selected', 'true');
       state.filter = btn.dataset.filter;
-      refreshView();
+      refreshWorkspace();
     });
   });
 
-  // New Expediente Triggers
-  document.getElementById('btnNewExpediente').addEventListener('click', openNewModal);
-  document.getElementById('fabMobile').addEventListener('click', openNewModal);
-  document.getElementById('btnCloseNewModal').addEventListener('click', closeNewModal);
-  document.getElementById('btnCancelNewModal').addEventListener('click', closeNewModal);
-  modalBackdrop.addEventListener('click', closeNewModal);
+  // Open Create Modal
+  document.getElementById('btnNewExpediente').addEventListener('click', openCreateModal);
+  document.getElementById('fabMobile').addEventListener('click', openCreateModal);
 
-  // Auto-fill today's date when toggling Revisado inside New Modal or Drawer
-  newRevisadoInput.addEventListener('change', () => {
-    if (newRevisadoInput.checked) {
-      newFechaRevisionInput.value = getTodayFormatted();
+  // Close Wide Modal
+  document.getElementById('btnCloseModal').addEventListener('click', closeExpedienteModal);
+  document.getElementById('btnCancelModal').addEventListener('click', closeExpedienteModal);
+  modalBackdrop.addEventListener('click', closeExpedienteModal);
+
+  // Auto-detect Specialty when typing Expediente or Materia
+  const handleAutoDetectSpecialty = () => {
+    if (state.manualSpecialtyOverride) return;
+    const detected = detectEspecialidad(fieldExpediente.value, fieldMateria.value);
+    fieldEspecialidad.value = detected;
+    updateModalSpecialtyBadge(detected);
+  };
+
+  fieldExpediente.addEventListener('input', handleAutoDetectSpecialty);
+  fieldMateria.addEventListener('input', handleAutoDetectSpecialty);
+
+  fieldEspecialidad.addEventListener('change', () => {
+    state.manualSpecialtyOverride = true;
+    updateModalSpecialtyBadge(fieldEspecialidad.value);
+  });
+
+  // Auto-fill today's date when toggling Revisado in Modal
+  fieldRevisado.addEventListener('change', () => {
+    if (fieldRevisado.checked) {
+      fieldFechaRevision.value = getTodayFormatted();
     }
   });
 
-  editRevisadoInput.addEventListener('change', () => {
-    if (editRevisadoInput.checked) {
-      editFechaRevisionInput.value = getTodayFormatted();
-    }
+  document.getElementById('btnFechaHoy').addEventListener('click', () => {
+    fieldFechaRevision.value = getTodayFormatted();
   });
 
-  // "Hoy" inline date buttons
-  document.querySelectorAll('.btn-inline-today').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const target = document.getElementById(btn.dataset.target);
-      if (target) target.value = getTodayFormatted();
-    });
-  });
-
-  // Date mask DD/MM/YYYY
+  // Date mask
   document.querySelectorAll('.date-input').forEach((input) => {
     input.addEventListener('input', (e) => {
       e.target.value = formatDateInputMask(e.target.value);
     });
   });
 
-  // Submit New Expediente
-  newForm.addEventListener('submit', async (e) => {
+  // Phone actions inside Modal
+  fieldTelefono.addEventListener('input', (e) => {
+    updateModalPhoneActions(e.target.value);
+  });
+
+  modalCopyPhone.addEventListener('click', () => {
+    copyPhoneToClipboard(fieldTelefono.value.trim());
+  });
+
+  // Save Create / Edit
+  expedienteForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const formData = new FormData(newForm);
     const payload = {
-      expediente: formData.get('expediente'),
-      materia: formData.get('materia'),
-      juzgado_sala: formData.get('juzgado_sala'),
-      especialista_legal: formData.get('especialista_legal'),
-      demandante: formData.get('demandante'),
-      demandado: formData.get('demandado'),
-      telefono_demandante: formData.get('telefono_demandante'),
-      revisado: newRevisadoInput.checked,
-      pendiente: document.getElementById('new_pendiente').checked,
-      fecha_revision: formData.get('fecha_revision'),
-      ultima_resolucion: formData.get('ultima_resolucion'),
-      fecha_ultima: formData.get('fecha_ultima'),
-      notas: formData.get('notas')
+      id: fieldId.value || undefined,
+      encargado: state.activePersonaId || 'gabriel',
+      expediente: fieldExpediente.value,
+      especialidad: fieldEspecialidad.value,
+      materia: fieldMateria.value,
+      juzgado_sala: fieldJuzgado.value,
+      especialista_legal: fieldEspecialista.value,
+      demandante: fieldDemandante.value,
+      demandado: fieldDemandado.value,
+      telefono_demandante: fieldTelefono.value,
+      revisado: fieldRevisado.checked,
+      pendiente: fieldPendiente.checked,
+      fecha_revision: fieldFechaRevision.value,
+      ultima_resolucion: fieldUltimaRes.value,
+      fecha_ultima: fieldFechaUltima.value,
+      notas: fieldNotas.value
     };
 
     try {
-      const created = await createExpediente(payload);
-      state.expedientes.unshift(created);
-      refreshView();
-      closeNewModal();
-      showToast('Expediente agregado');
+      if (state.editingId) {
+        const updated = await updateExpediente(payload);
+        const idx = state.expedientes.findIndex((exp) => exp.id === updated.id);
+        if (idx !== -1) state.expedientes[idx] = updated;
+        showToast('Cambios guardados');
+      } else {
+        const created = await createExpediente(payload);
+        state.expedientes.unshift(created);
+        showToast('Expediente agregado');
+      }
+      refreshWorkspace();
+      closeExpedienteModal();
     } catch (err) {
       console.error(err);
       showToast('Error al guardar expediente');
     }
   });
 
-  // Drawer Controls
-  document.getElementById('btnCloseDrawer').addEventListener('click', closeEditDrawer);
-  document.getElementById('btnCancelDrawer').addEventListener('click', closeEditDrawer);
-  drawerBackdrop.addEventListener('click', closeEditDrawer);
-
-  editPhoneInput.addEventListener('input', (e) => {
-    updateDrawerPhoneActions(e.target.value);
-  });
-
-  drawerCopyPhone.addEventListener('click', () => {
-    copyPhoneToClipboard(editPhoneInput.value.trim());
-  });
-
-  // Submit Edit Expediente
-  editForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const formData = new FormData(editForm);
-    const payload = {
-      id: formData.get('id'),
-      expediente: formData.get('expediente'),
-      materia: formData.get('materia'),
-      juzgado_sala: formData.get('juzgado_sala'),
-      especialista_legal: formData.get('especialista_legal'),
-      demandante: formData.get('demandante'),
-      demandado: formData.get('demandado'),
-      telefono_demandante: formData.get('telefono_demandante'),
-      revisado: editRevisadoInput.checked,
-      pendiente: document.getElementById('edit_pendiente').checked,
-      fecha_revision: formData.get('fecha_revision'),
-      ultima_resolucion: formData.get('ultima_resolucion'),
-      fecha_ultima: formData.get('fecha_ultima'),
-      notas: formData.get('notas')
-    };
-
-    try {
-      const updated = await updateExpediente(payload);
-      const idx = state.expedientes.findIndex((exp) => exp.id === updated.id);
-      if (idx !== -1) state.expedientes[idx] = updated;
-      refreshView();
-      closeEditDrawer();
-      showToast('Cambios guardados');
-    } catch (err) {
-      console.error(err);
-      showToast('Error al guardar cambios');
-    }
-  });
-
-  // Delete Flow
+  // Delete inside Modal
   btnAskDelete.addEventListener('click', () => {
     btnAskDelete.classList.add('hidden');
     deleteConfirm.classList.remove('hidden');
@@ -425,14 +599,13 @@ function bindEvents() {
   btnCancelDelete.addEventListener('click', resetDeleteConfirmation);
 
   btnConfirmDelete.addEventListener('click', async () => {
-    if (!state.selectedId) return;
-    const idToDelete = state.selectedId;
-
+    if (!state.editingId) return;
+    const idToDelete = state.editingId;
     try {
       await deleteExpediente(idToDelete);
       state.expedientes = state.expedientes.filter((exp) => exp.id !== idToDelete);
-      refreshView();
-      closeEditDrawer();
+      refreshWorkspace();
+      closeExpedienteModal();
       showToast('Expediente eliminado');
     } catch (err) {
       console.error(err);
@@ -440,26 +613,26 @@ function bindEvents() {
     }
   });
 
-  // Exports
+  // Exports (exporta los expedientes del encargado activo)
   document.getElementById('btnExportJson').addEventListener('click', () => {
-    exportAsJson(state.expedientes);
+    exportAsJson(getPersonaExpedientes());
     showToast('Respaldo JSON descargado');
   });
 
   document.getElementById('btnExportCsv').addEventListener('click', () => {
-    exportAsCsv(state.expedientes);
+    exportAsCsv(getPersonaExpedientes());
     showToast('Archivo CSV descargado');
   });
 
-  // Table & Mobile Card Delegation
+  // Table & Mobile Card interactions
   setupListInteractions(document.getElementById('tableBody'));
   setupListInteractions(document.getElementById('mobileCards'));
 
-  // Escape key closes overlays
+  // Escape key
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (!newModal.classList.contains('hidden')) closeNewModal();
-      if (!editDrawer.classList.contains('hidden')) closeEditDrawer();
+      if (!expedienteModal.classList.contains('hidden')) closeExpedienteModal();
+      if (!addPersonaModal.classList.contains('hidden')) closeAddPersonaModal();
     }
   });
 }

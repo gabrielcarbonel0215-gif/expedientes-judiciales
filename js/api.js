@@ -1,19 +1,28 @@
-import { generateId } from './utils.js';
+import { detectEspecialidad, generateId } from './utils.js';
 
 /**
  * URL del Web App de Google Apps Script (Code.gs).
  * Déjala vacía ("") para usar almacenamiento local (localStorage).
- * Cuando publiques Code.gs como Web App en Google Sheets, pega aquí tu URL:
- * Ejemplo: "https://script.google.com/macros/s/AKfycb.../exec"
  */
 export const GOOGLE_SCRIPT_URL = '';
 
 const STORAGE_KEY = 'expedientes_judiciales_v1';
+const PERSONAS_KEY = 'expedientes_personas_v1';
+
+const DEFAULT_PERSONAS = [
+  {
+    id: 'gabriel',
+    nombre: 'Gabriel',
+    rol: 'Encargado de procesos'
+  }
+];
 
 const SAMPLE_EXPEDIENTES = [
   {
     id: 'exp-sample-1',
+    encargado: 'gabriel',
     expediente: '00011-2023-0-0102-JR-LA-02',
+    especialidad: 'Laboral',
     materia: 'DERECHOS LABORALES',
     juzgado_sala: '2° SALA LABORAL',
     especialista_legal: 'Dra. Patricia Mendoza',
@@ -29,7 +38,9 @@ const SAMPLE_EXPEDIENTES = [
   },
   {
     id: 'exp-sample-2',
+    encargado: 'gabriel',
     expediente: '00452-2024-0-0101-JR-LA-01',
+    especialidad: 'Laboral',
     materia: 'REPOSICION',
     juzgado_sala: 'JUZGADO MIXTO - Sede de Condorcanqui',
     especialista_legal: 'Abg. Luis Fernando Vega',
@@ -45,7 +56,9 @@ const SAMPLE_EXPEDIENTES = [
   },
   {
     id: 'exp-sample-3',
+    encargado: 'gabriel',
     expediente: '00189-2025-0-0101-JP-FC-01',
+    especialidad: 'Familia',
     materia: 'ALIMENTOS',
     juzgado_sala: '1° JUZGADO DE PAZ LETRADO',
     especialista_legal: 'Abg. Sofía Torres Díaz',
@@ -61,7 +74,9 @@ const SAMPLE_EXPEDIENTES = [
   },
   {
     id: 'exp-sample-4',
+    encargado: 'gabriel',
     expediente: '00734-2022-0-0102-JR-CI-01',
+    especialidad: 'Civil',
     materia: 'DESALOJO POR OCUPACION PRECARIA',
     juzgado_sala: 'JUZGADO CIVIL TRANSITORIO',
     especialista_legal: 'Abg. Marco Antonio Ruiz',
@@ -77,12 +92,14 @@ const SAMPLE_EXPEDIENTES = [
   },
   {
     id: 'exp-sample-5',
-    expediente: '00215-2024-0-0102-JR-LA-02',
-    materia: 'INDEMNIZACION POR DESPIDO ARBITRARIO',
-    juzgado_sala: '2° SALA LABORAL',
+    encargado: 'gabriel',
+    expediente: '00215-2024-0-0102-JR-CA-02',
+    especialidad: 'Contencioso Adm.',
+    materia: 'NULIDAD DE RESOLUCION ADMINISTRATIVA',
+    juzgado_sala: '2° JUZGADO CONTENCIOSO ADMINISTRATIVO',
     especialista_legal: 'Dra. Patricia Mendoza',
     demandante: 'Segundo Martín Culqui Vela',
-    demandado: 'Empresa Agroindustrial del Norte S.A.',
+    demandado: 'Dirección Regional de Educación',
     telefono_demandante: '918445201',
     revisado: true,
     pendiente: false,
@@ -97,11 +114,46 @@ export function isGoogleSheetsMode() {
   return Boolean(GOOGLE_SCRIPT_URL && GOOGLE_SCRIPT_URL.trim().startsWith('http'));
 }
 
+export function fetchPersonas() {
+  const stored = localStorage.getItem(PERSONAS_KEY);
+  if (!stored) {
+    localStorage.setItem(PERSONAS_KEY, JSON.stringify(DEFAULT_PERSONAS));
+    return [...DEFAULT_PERSONAS];
+  }
+  try {
+    const parsed = JSON.parse(stored);
+    return Array.isArray(parsed) && parsed.length ? parsed : [...DEFAULT_PERSONAS];
+  } catch {
+    return [...DEFAULT_PERSONAS];
+  }
+}
+
+export function createPersona({ nombre, rol }) {
+  const personas = fetchPersonas();
+  const cleanName = String(nombre || '').trim();
+  const baseId = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'persona';
+  const uniqueId = personas.some((p) => p.id === baseId) ? `${baseId}-${Date.now().toString(36)}` : baseId;
+  const newPersona = {
+    id: uniqueId,
+    nombre: cleanName,
+    rol: String(rol || '').trim() || 'Encargado de procesos'
+  };
+  personas.push(newPersona);
+  localStorage.setItem(PERSONAS_KEY, JSON.stringify(personas));
+  return newPersona;
+}
+
 function normalizeRecord(raw) {
+  const expediente = String(raw.expediente ?? '').trim();
+  const materia = String(raw.materia ?? '').trim();
+  const especialidad = String(raw.especialidad ?? '').trim() || detectEspecialidad(expediente, materia);
+
   return {
     id: raw.id ? String(raw.id) : generateId(),
-    expediente: String(raw.expediente ?? '').trim(),
-    materia: String(raw.materia ?? '').trim(),
+    encargado: String(raw.encargado ?? '').trim() || 'gabriel',
+    expediente,
+    especialidad,
+    materia,
     juzgado_sala: String(raw.juzgado_sala ?? '').trim(),
     especialista_legal: String(raw.especialista_legal ?? '').trim(),
     demandante: String(raw.demandante ?? '').trim(),
@@ -136,9 +188,7 @@ function writeLocal(items) {
 
 async function requestAppsScript(action, payload = null) {
   if (action === 'list') {
-    const response = await fetch(`${GOOGLE_SCRIPT_URL}?action=list`, {
-      method: 'GET'
-    });
+    const response = await fetch(`${GOOGLE_SCRIPT_URL}?action=list`, { method: 'GET' });
     if (!response.ok) {
       throw new Error(`Error HTTP ${response.status} al leer Google Sheets`);
     }
@@ -149,7 +199,6 @@ async function requestAppsScript(action, payload = null) {
     return Array.isArray(result.data) ? result.data.map(normalizeRecord) : [];
   }
 
-  // Se usa text/plain para evitar preflight CORS (OPTIONS) en Google Apps Script
   const response = await fetch(GOOGLE_SCRIPT_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },

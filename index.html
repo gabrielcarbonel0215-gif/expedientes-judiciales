@@ -4,446 +4,480 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Expedientes Judiciales — Gestión y Seguimiento</title>
-  <meta name="description" content="Aplicación minimalista para la gestión y seguimiento de expedientes judiciales." />
+  <meta name="description" content="Aplicación minimalista estilo Apple para la gestión y seguimiento de expedientes judiciales." />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Fixed Glassmorphic Top Bar -->
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand">
-        <div class="brand-icon" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- 1. Pantalla de Inicio: Selector de Personas -->
+  <section class="welcome-screen" id="welcomeScreen" aria-label="Selector de encargado">
+    <div class="welcome-container">
+      <div class="welcome-header">
+        <div class="welcome-logo" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
             <polyline points="14 2 14 8 20 8"></polyline>
             <line x1="16" y1="13" x2="8" y2="13"></line>
             <line x1="16" y1="17" x2="8" y2="17"></line>
-            <polyline points="10 9 9 9 8 9"></polyline>
           </svg>
         </div>
-        <div>
-          <h1 class="brand-title">Expedientes</h1>
-          <div class="sync-status" id="syncStatus" title="Modo de almacenamiento actual">
-            <span class="sync-dot"></span>
-            <span id="syncStatusText">Modo Local</span>
-          </div>
-        </div>
+        <h1 class="welcome-title">¿Quién gestiona hoy?</h1>
+        <p class="welcome-subtitle">Selecciona un encargado para acceder a sus expedientes judiciales</p>
       </div>
 
-      <div class="topbar-actions">
-        <div class="export-group" role="group" aria-label="Exportar respaldo">
-          <button type="button" class="btn-ghost" id="btnExportCsv" title="Exportar a CSV">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="7 10 12 15 17 10"></polyline>
-              <line x1="12" y1="15" x2="12" y2="3"></line>
-            </svg>
-            <span>CSV</span>
-          </button>
-          <button type="button" class="btn-ghost" id="btnExportJson" title="Exportar respaldo JSON">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="7 10 12 15 17 10"></polyline>
-              <line x1="12" y1="15" x2="12" y2="3"></line>
-            </svg>
-            <span>JSON</span>
-          </button>
-        </div>
+      <div class="personas-grid" id="personasGrid">
+        <!-- Rendered by JS -->
+      </div>
 
-        <button type="button" class="btn-primary" id="btnNewExpediente">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <div class="welcome-actions">
+        <button type="button" class="btn-add-persona" id="btnOpenAddPersona">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
             <line x1="12" y1="5" x2="12" y2="19"></line>
             <line x1="5" y1="12" x2="19" y2="12"></line>
           </svg>
-          <span>Nuevo Expediente</span>
+          <span>Agregar persona</span>
         </button>
       </div>
     </div>
-  </header>
+  </section>
 
-  <!-- Main Content -->
-  <main class="container">
-    <!-- KPIs -->
-    <section class="kpi-grid" aria-label="Resumen de expedientes">
-      <article class="kpi-card">
-        <div class="kpi-header">
-          <span class="kpi-label">Total de Expedientes</span>
-          <span class="kpi-icon kpi-icon-blue" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
-              <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
-              <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
-              <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
-            </svg>
-          </span>
-        </div>
-        <div class="kpi-value" id="kpiTotal">0</div>
-      </article>
-
-      <article class="kpi-card">
-        <div class="kpi-header">
-          <span class="kpi-label">Pendientes</span>
-          <span class="kpi-icon kpi-icon-amber" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="9"></circle>
-              <polyline points="12 7 12 12 15 14"></polyline>
-            </svg>
-          </span>
-        </div>
-        <div class="kpi-value" id="kpiPendientes">0</div>
-      </article>
-
-      <article class="kpi-card">
-        <div class="kpi-header">
-          <span class="kpi-label">Revisados</span>
-          <span class="kpi-icon kpi-icon-green" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
-          </span>
-        </div>
-        <div class="kpi-value" id="kpiRevisados">0</div>
-      </article>
-
-      <article class="kpi-card">
-        <div class="kpi-header">
-          <span class="kpi-label">Sin Revisar</span>
-          <span class="kpi-icon kpi-icon-red" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="9"></circle>
-              <line x1="12" y1="8" x2="12" y2="12"></line>
-              <line x1="12" y1="16" x2="12.01" y2="16"></line>
-            </svg>
-          </span>
-        </div>
-        <div class="kpi-value" id="kpiSinRevisar">0</div>
-      </article>
-    </section>
-
-    <!-- Search & Segmented Control -->
-    <section class="toolbar" aria-label="Búsqueda y filtros">
-      <div class="search-box">
-        <svg class="search-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="8"></circle>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+  <!-- Mini Modal: Agregar Persona -->
+  <div class="backdrop hidden" id="personaBackdrop" aria-hidden="true"></div>
+  <div class="mini-modal hidden" id="addPersonaModal" role="dialog" aria-modal="true" aria-labelledby="addPersonaTitle">
+    <div class="mini-modal-header">
+      <h2 id="addPersonaTitle">Nuevo Encargado</h2>
+      <button type="button" class="btn-icon-close" id="btnClosePersonaModal" aria-label="Cerrar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
         </svg>
-        <input
-          type="search"
-          id="searchInput"
-          class="search-input"
-          placeholder="Buscar por expediente, demandante, demandado, materia o juzgado..."
-          autocomplete="off"
-        />
-        <button type="button" class="search-clear hidden" id="btnClearSearch" aria-label="Limpiar búsqueda">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+      </button>
+    </div>
+    <form id="addPersonaForm" class="mini-modal-body">
+      <div class="settings-card">
+        <div class="field-item">
+          <label for="persona_nombre">Nombre <span class="req">*</span></label>
+          <input type="text" id="persona_nombre" name="nombre" placeholder="Ej: Ana María" required />
+        </div>
+        <div class="field-item">
+          <label for="persona_rol">Cargo o subtítulo</label>
+          <input type="text" id="persona_rol" name="rol" placeholder="Ej: Encargado de procesos" />
+        </div>
+      </div>
+      <div class="mini-modal-footer">
+        <button type="button" class="btn-secondary" id="btnCancelPersonaModal">Cancelar</button>
+        <button type="submit" class="btn-primary">Agregar</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 2. Vista Principal: Barra Superior + Sidebar + Workspace -->
+  <div class="app-shell hidden" id="appShell">
+    <!-- Fixed Glassmorphic Top Bar -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <button type="button" class="btn-sidebar-toggle" id="btnToggleSidebar" aria-label="Mostrar especialidades">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+              <line x1="9" y1="3" x2="9" y2="21"></line>
+            </svg>
+          </button>
+
+          <div class="brand">
+            <div class="brand-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg>
+            </div>
+            <div>
+              <h1 class="brand-title">Expedientes</h1>
+              <div class="sync-status" id="syncStatus" title="Modo de almacenamiento actual">
+                <span class="sync-dot"></span>
+                <span id="syncStatusText">Modo Local</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <button type="button" class="persona-pill" id="btnSwitchPersona" title="Cambiar de encargado">
+            <span class="persona-pill-avatar" id="activePersonaAvatar">G</span>
+            <span class="persona-pill-name" id="activePersonaName">Gabriel</span>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+
+          <div class="export-group" role="group" aria-label="Exportar respaldo">
+            <button type="button" class="btn-ghost" id="btnExportCsv" title="Exportar a CSV">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>CSV</span>
+            </button>
+            <button type="button" class="btn-ghost" id="btnExportJson" title="Exportar respaldo JSON">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>JSON</span>
+            </button>
+          </div>
+
+          <button type="button" class="btn-primary" id="btnNewExpediente">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>Nuevo Expediente</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Two-Column Layout: Sidebar + Workspace -->
+    <div class="app-layout">
+      <div class="sidebar-backdrop hidden" id="sidebarBackdrop"></div>
+      <aside class="sidebar" id="sidebar" aria-label="Especialidades">
+        <div class="sidebar-section">
+          <div class="sidebar-heading">Especialidades</div>
+          <nav class="sidebar-nav" id="sidebarNav">
+            <!-- Rendered by JS -->
+          </nav>
+        </div>
+      </aside>
+
+      <main class="workspace">
+        <div class="workspace-header">
+          <div>
+            <h2 class="workspace-title" id="workspaceTitle">Todas las especialidades</h2>
+            <p class="workspace-subtitle" id="workspaceSubtitle">Gestionando procesos de Gabriel</p>
+          </div>
+        </div>
+
+        <!-- KPIs -->
+        <section class="kpi-grid" aria-label="Resumen de expedientes">
+          <article class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-label">Total de Expedientes</span>
+              <span class="kpi-icon kpi-icon-blue" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+                  <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+                  <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+                  <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+                </svg>
+              </span>
+            </div>
+            <div class="kpi-value" id="kpiTotal">0</div>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-label">Pendientes</span>
+              <span class="kpi-icon kpi-icon-amber" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <polyline points="12 7 12 12 15 14"></polyline>
+                </svg>
+              </span>
+            </div>
+            <div class="kpi-value" id="kpiPendientes">0</div>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-label">Revisados</span>
+              <span class="kpi-icon kpi-icon-green" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+            </div>
+            <div class="kpi-value" id="kpiRevisados">0</div>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-label">Sin Revisar</span>
+              <span class="kpi-icon kpi-icon-red" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <line x1="12" y1="8" x2="12" y2="12"></line>
+                  <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+              </span>
+            </div>
+            <div class="kpi-value" id="kpiSinRevisar">0</div>
+          </article>
+        </section>
+
+        <!-- Search & Segmented Control -->
+        <section class="toolbar" aria-label="Búsqueda y filtros">
+          <div class="search-box">
+            <svg class="search-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+              type="search"
+              id="searchInput"
+              class="search-input"
+              placeholder="Buscar por expediente, demandante, demandado, materia o juzgado..."
+              autocomplete="off"
+            />
+            <button type="button" class="search-clear hidden" id="btnClearSearch" aria-label="Limpiar búsqueda">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+
+          <div class="segmented-control" role="tablist" aria-label="Filtrar por estado">
+            <button type="button" class="segment-btn active" data-filter="todos" role="tab" aria-selected="true">Todos</button>
+            <button type="button" class="segment-btn" data-filter="pendientes" role="tab" aria-selected="false">Pendientes</button>
+            <button type="button" class="segment-btn" data-filter="revisados" role="tab" aria-selected="false">Revisados</button>
+            <button type="button" class="segment-btn" data-filter="sin_revisar" role="tab" aria-selected="false">Sin revisar</button>
+          </div>
+        </section>
+
+        <!-- Loading Indicator -->
+        <div class="loading-bar hidden" id="loadingBar">
+          <div class="spinner"></div>
+          <span>Sincronizando expedientes...</span>
+        </div>
+
+        <!-- Table & Mobile Cards -->
+        <section class="table-card" aria-label="Lista de expedientes">
+          <div class="table-responsive">
+            <table class="expedientes-table">
+              <thead>
+                <tr>
+                  <th>Expediente y Materia</th>
+                  <th>Juzgado / Especialista</th>
+                  <th>Partes Procesales</th>
+                  <th>Última Resolución</th>
+                  <th>Fecha Revisión</th>
+                  <th>Pendiente</th>
+                  <th>Revisado</th>
+                </tr>
+              </thead>
+              <tbody id="tableBody">
+                <!-- Rendered by JS -->
+              </tbody>
+            </table>
+          </div>
+
+          <div class="mobile-cards" id="mobileCards">
+            <!-- Rendered by JS -->
+          </div>
+
+          <div class="empty-state hidden" id="emptyState">
+            <div class="empty-icon" aria-hidden="true">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="9" y1="15" x2="15" y2="15"></line>
+              </svg>
+            </div>
+            <h3>No hay expedientes</h3>
+            <p id="emptyStateText">No se encontraron expedientes en esta vista.</p>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Floating Action Button for Mobile -->
+    <button type="button" class="fab-mobile" id="fabMobile" aria-label="Nuevo Expediente">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+    </button>
+  </div>
+
+  <!-- 3. Modal Centrado Amplio (macOS / iPadOS Sheet) para Crear y Editar -->
+  <div class="backdrop hidden" id="modalBackdrop" aria-hidden="true"></div>
+  <div class="wide-modal hidden" id="expedienteModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <!-- Encabezado Limpio -->
+    <div class="wide-modal-header">
+      <div class="wide-modal-heading">
+        <div class="wide-modal-title-row">
+          <h2 id="modalTitle">Nuevo Expediente</h2>
+          <span class="specialty-badge" id="modalSpecialtyBadge">Otros</span>
+        </div>
+        <p class="wide-modal-subtitle" id="modalSubtitle">Completa los datos del proceso judicial</p>
+      </div>
+
+      <div class="wide-modal-header-right">
+        <div class="header-toggles">
+          <label class="header-toggle-pill">
+            <span>Revisado</span>
+            <span class="ios-switch">
+              <input type="checkbox" id="field_revisado" name="revisado" />
+              <span class="ios-slider"></span>
+            </span>
+          </label>
+          <label class="header-toggle-pill">
+            <span>Pendiente</span>
+            <span class="ios-switch ios-switch-amber">
+              <input type="checkbox" id="field_pendiente" name="pendiente" />
+              <span class="ios-slider"></span>
+            </span>
+          </label>
+        </div>
+
+        <button type="button" class="btn-icon-close" id="btnCloseModal" aria-label="Cerrar ventana">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
         </button>
       </div>
-
-      <div class="segmented-control" role="tablist" aria-label="Filtrar por estado">
-        <button type="button" class="segment-btn active" data-filter="todos" role="tab" aria-selected="true">Todos</button>
-        <button type="button" class="segment-btn" data-filter="pendientes" role="tab" aria-selected="false">Pendientes</button>
-        <button type="button" class="segment-btn" data-filter="revisados" role="tab" aria-selected="false">Revisados</button>
-        <button type="button" class="segment-btn" data-filter="sin_revisar" role="tab" aria-selected="false">Sin revisar</button>
-      </div>
-    </section>
-
-    <!-- Loading Indicator -->
-    <div class="loading-bar hidden" id="loadingBar">
-      <div class="spinner"></div>
-      <span>Sincronizando expedientes...</span>
     </div>
 
-    <!-- Desktop Table View -->
-    <section class="table-card" aria-label="Lista de expedientes">
-      <div class="table-responsive">
-        <table class="expedientes-table">
-          <thead>
-            <tr>
-              <th>Expediente y Materia</th>
-              <th>Juzgado / Especialista</th>
-              <th>Partes Procesales</th>
-              <th>Última Resolución</th>
-              <th>Fecha Revisión</th>
-              <th>Pendiente</th>
-              <th>Revisado</th>
-            </tr>
-          </thead>
-          <tbody id="tableBody">
-            <!-- Rendered by JS -->
-          </tbody>
-        </table>
+    <!-- Cuerpo con Tarjetas Agrupadas (Estilo Ajustes de iPhone) -->
+    <form id="expedienteForm" class="wide-modal-form">
+      <input type="hidden" id="field_id" name="id" />
+
+      <div class="wide-modal-body">
+        <!-- Tarjeta 1: Datos del Proceso -->
+        <section class="settings-section">
+          <h3 class="settings-section-title">Datos del Proceso</h3>
+          <div class="settings-card settings-grid-2">
+            <div class="field-item">
+              <label for="field_expediente">Número de Expediente <span class="req">*</span></label>
+              <input type="text" id="field_expediente" name="expediente" placeholder="Ej: 00011-2023-0-0102-JR-LA-02" required />
+            </div>
+
+            <div class="field-item">
+              <label for="field_especialidad">Especialidad</label>
+              <select id="field_especialidad" name="especialidad">
+                <option value="Laboral">Laboral</option>
+                <option value="Civil">Civil</option>
+                <option value="Familia">Familia</option>
+                <option value="Penal">Penal</option>
+                <option value="Contencioso Adm.">Contencioso Adm.</option>
+                <option value="Constitucional">Constitucional</option>
+                <option value="Otros">Otros</option>
+              </select>
+            </div>
+
+            <div class="field-item">
+              <label for="field_materia">Materia específica <span class="req">*</span></label>
+              <input type="text" id="field_materia" name="materia" placeholder="Ej: DERECHOS LABORALES" required />
+            </div>
+
+            <div class="field-item">
+              <label for="field_juzgado_sala">Juzgado / Sala</label>
+              <input type="text" id="field_juzgado_sala" name="juzgado_sala" placeholder="Ej: 2° SALA LABORAL" />
+            </div>
+
+            <div class="field-item field-span-2">
+              <label for="field_especialista_legal">Especialista Legal</label>
+              <input type="text" id="field_especialista_legal" name="especialista_legal" placeholder="Nombre del especialista legal" />
+            </div>
+          </div>
+        </section>
+
+        <!-- Tarjeta 2: Partes Procesales -->
+        <section class="settings-section">
+          <h3 class="settings-section-title">Partes Procesales</h3>
+          <div class="settings-card settings-grid-2">
+            <div class="field-item">
+              <label for="field_demandante">Demandante</label>
+              <input type="text" id="field_demandante" name="demandante" placeholder="Nombre completo del demandante" />
+            </div>
+
+            <div class="field-item">
+              <label for="field_demandado">Demandado</label>
+              <input type="text" id="field_demandado" name="demandado" placeholder="Entidad o persona demandada" />
+            </div>
+
+            <div class="field-item field-span-2">
+              <label for="field_telefono_demandante">Teléfono del Demandante</label>
+              <div class="phone-input-group">
+                <input type="tel" id="field_telefono_demandante" name="telefono_demandante" placeholder="Ej: 987654321" />
+                <button type="button" class="btn-inline-action hidden" id="modalCopyPhone" title="Copiar teléfono">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                  </svg>
+                  <span>Copiar</span>
+                </button>
+                <a class="btn-inline-action btn-inline-wa hidden" id="modalWhatsapp" target="_blank" rel="noopener noreferrer" title="Abrir WhatsApp">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+                  </svg>
+                  <span>WhatsApp</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tarjeta 3: Último Seguimiento -->
+        <section class="settings-section">
+          <h3 class="settings-section-title">Último Seguimiento</h3>
+          <div class="settings-card settings-grid-2">
+            <div class="field-item">
+              <label for="field_ultima_resolucion">Última Resolución</label>
+              <input type="text" id="field_ultima_resolucion" name="ultima_resolucion" placeholder="Ej: Res. 16" />
+            </div>
+
+            <div class="field-item">
+              <label for="field_fecha_ultima">Fecha de Última Resolución</label>
+              <input type="text" id="field_fecha_ultima" name="fecha_ultima" class="date-input" placeholder="DD/MM/YYYY" maxlength="10" />
+            </div>
+
+            <div class="field-item field-span-2">
+              <label for="field_fecha_revision">Fecha de Revisión</label>
+              <div class="date-today-group">
+                <input type="text" id="field_fecha_revision" name="fecha_revision" class="date-input" placeholder="DD/MM/YYYY" maxlength="10" />
+                <button type="button" class="btn-inline-today" id="btnFechaHoy">Hoy</button>
+              </div>
+            </div>
+
+            <div class="field-item field-span-2">
+              <label for="field_notas">Notas / Observaciones</label>
+              <textarea id="field_notas" name="notas" rows="3" placeholder="Observaciones del caso, escritos pendientes o recordatorios..."></textarea>
+            </div>
+          </div>
+        </section>
       </div>
 
-      <!-- Mobile Card List View -->
-      <div class="mobile-cards" id="mobileCards">
-        <!-- Rendered by JS -->
-      </div>
+      <!-- Pie Fijo del Modal -->
+      <div class="wide-modal-footer">
+        <div class="footer-left" id="modalDeleteZone">
+          <button type="button" class="btn-danger-ghost" id="btnAskDelete">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+            <span>Eliminar</span>
+          </button>
 
-      <!-- Empty State -->
-      <div class="empty-state hidden" id="emptyState">
-        <div class="empty-icon" aria-hidden="true">
-          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-            <polyline points="14 2 14 8 20 8"></polyline>
-            <line x1="9" y1="15" x2="15" y2="15"></line>
-          </svg>
-        </div>
-        <h3>No hay expedientes</h3>
-        <p id="emptyStateText">No se encontraron expedientes con los filtros actuales.</p>
-      </div>
-    </section>
-  </main>
-
-  <!-- Floating Action Button for Mobile -->
-  <button type="button" class="fab-mobile" id="fabMobile" aria-label="Nuevo Expediente">
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-      <line x1="12" y1="5" x2="12" y2="19"></line>
-      <line x1="5" y1="12" x2="19" y2="12"></line>
-    </svg>
-  </button>
-
-  <!-- Modal Sheet: Nuevo Expediente -->
-  <div class="backdrop hidden" id="modalBackdrop" aria-hidden="true"></div>
-  <div class="sheet-modal hidden" id="newModal" role="dialog" aria-modal="true" aria-labelledby="newModalTitle">
-    <div class="sheet-header">
-      <h2 id="newModalTitle">Nuevo Expediente</h2>
-      <button type="button" class="btn-icon-close" id="btnCloseNewModal" aria-label="Cerrar">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
-    </div>
-    <form id="newForm" class="sheet-body">
-      <div class="form-grid">
-        <div class="form-group form-full">
-          <label for="new_expediente">Número de Expediente <span class="req">*</span></label>
-          <input type="text" id="new_expediente" name="expediente" placeholder="Ej: 00011-2023-0-0102-JR-LA-02" required />
-        </div>
-
-        <div class="form-group">
-          <label for="new_materia">Materia <span class="req">*</span></label>
-          <input type="text" id="new_materia" name="materia" placeholder="Ej: DERECHOS LABORALES" required />
-        </div>
-
-        <div class="form-group">
-          <label for="new_juzgado_sala">Juzgado / Sala</label>
-          <input type="text" id="new_juzgado_sala" name="juzgado_sala" placeholder="Ej: 2° SALA LABORAL" />
-        </div>
-
-        <div class="form-group">
-          <label for="new_especialista_legal">Especialista Legal</label>
-          <input type="text" id="new_especialista_legal" name="especialista_legal" placeholder="Nombre del especialista" />
-        </div>
-
-        <div class="form-group">
-          <label for="new_telefono_demandante">Teléfono Demandante</label>
-          <input type="tel" id="new_telefono_demandante" name="telefono_demandante" placeholder="Ej: 987654321" />
-        </div>
-
-        <div class="form-group">
-          <label for="new_demandante">Demandante</label>
-          <input type="text" id="new_demandante" name="demandante" placeholder="Nombre completo" />
-        </div>
-
-        <div class="form-group">
-          <label for="new_demandado">Demandado</label>
-          <input type="text" id="new_demandado" name="demandado" placeholder="Entidad o persona" />
-        </div>
-
-        <div class="form-group">
-          <label for="new_ultima_resolucion">Última Resolución</label>
-          <input type="text" id="new_ultima_resolucion" name="ultima_resolucion" placeholder="Ej: Res. 16" />
-        </div>
-
-        <div class="form-group">
-          <label for="new_fecha_ultima">Fecha Última Res.</label>
-          <input type="text" id="new_fecha_ultima" name="fecha_ultima" class="date-input" placeholder="DD/MM/YYYY" maxlength="10" />
-        </div>
-
-        <div class="form-group">
-          <label for="new_fecha_revision">Fecha de Revisión</label>
-          <div class="input-with-btn">
-            <input type="text" id="new_fecha_revision" name="fecha_revision" class="date-input" placeholder="DD/MM/YYYY" maxlength="10" />
-            <button type="button" class="btn-inline-today" data-target="new_fecha_revision">Hoy</button>
+          <div class="delete-confirm hidden" id="deleteConfirm">
+            <span>¿Confirmar?</span>
+            <button type="button" class="btn-secondary btn-sm" id="btnCancelDelete">No</button>
+            <button type="button" class="btn-danger btn-sm" id="btnConfirmDelete">Sí, eliminar</button>
           </div>
         </div>
 
-        <div class="form-group form-toggles">
-          <label class="toggle-row">
-            <span>Pendiente</span>
-            <span class="ios-switch">
-              <input type="checkbox" id="new_pendiente" name="pendiente" />
-              <span class="ios-slider"></span>
-            </span>
-          </label>
-          <label class="toggle-row">
-            <span>Revisado</span>
-            <span class="ios-switch">
-              <input type="checkbox" id="new_revisado" name="revisado" />
-              <span class="ios-slider"></span>
-            </span>
-          </label>
+        <div class="footer-right">
+          <button type="button" class="btn-secondary" id="btnCancelModal">Cancelar</button>
+          <button type="submit" class="btn-primary" id="btnSubmitModal">Guardar cambios</button>
         </div>
-
-        <div class="form-group form-full">
-          <label for="new_notas">Notas / Observaciones</label>
-          <textarea id="new_notas" name="notas" rows="3" placeholder="Observaciones del caso, próximos pasos..."></textarea>
-        </div>
-      </div>
-
-      <div class="sheet-footer">
-        <button type="button" class="btn-secondary" id="btnCancelNewModal">Cancelar</button>
-        <button type="submit" class="btn-primary">Guardar Expediente</button>
       </div>
     </form>
   </div>
-
-  <!-- Right-Side Drawer: Ver y Editar Expediente -->
-  <div class="backdrop hidden" id="drawerBackdrop" aria-hidden="true"></div>
-  <aside class="drawer hidden" id="editDrawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
-    <div class="drawer-header">
-      <div>
-        <span class="drawer-subtitle">Detalle del Expediente</span>
-        <h2 id="drawerTitle">Editar Expediente</h2>
-      </div>
-      <button type="button" class="btn-icon-close" id="btnCloseDrawer" aria-label="Cerrar panel">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
-    </div>
-
-    <form id="editForm" class="drawer-body">
-      <input type="hidden" id="edit_id" name="id" />
-
-      <!-- Quick Status Card -->
-      <div class="drawer-status-card">
-        <label class="toggle-row">
-          <div>
-            <span class="toggle-title">Revisado</span>
-            <span class="toggle-desc">Actualiza fecha de revisión a hoy</span>
-          </div>
-          <span class="ios-switch">
-            <input type="checkbox" id="edit_revisado" name="revisado" />
-            <span class="ios-slider"></span>
-          </span>
-        </label>
-        <div class="divider"></div>
-        <label class="toggle-row">
-          <div>
-            <span class="toggle-title">Pendiente</span>
-            <span class="toggle-desc">Marca el caso para seguimiento prioritario</span>
-          </div>
-          <span class="ios-switch ios-switch-amber">
-            <input type="checkbox" id="edit_pendiente" name="pendiente" />
-            <span class="ios-slider"></span>
-          </span>
-        </label>
-      </div>
-
-      <div class="form-grid">
-        <div class="form-group form-full">
-          <label for="edit_expediente">Número de Expediente <span class="req">*</span></label>
-          <input type="text" id="edit_expediente" name="expediente" required />
-        </div>
-
-        <div class="form-group form-full">
-          <label for="edit_materia">Materia <span class="req">*</span></label>
-          <input type="text" id="edit_materia" name="materia" required />
-        </div>
-
-        <div class="form-group form-full">
-          <label for="edit_juzgado_sala">Juzgado / Sala</label>
-          <input type="text" id="edit_juzgado_sala" name="juzgado_sala" />
-        </div>
-
-        <div class="form-group form-full">
-          <label for="edit_especialista_legal">Especialista Legal</label>
-          <input type="text" id="edit_especialista_legal" name="especialista_legal" />
-        </div>
-
-        <div class="form-group form-full">
-          <label for="edit_demandante">Demandante</label>
-          <input type="text" id="edit_demandante" name="demandante" />
-        </div>
-
-        <div class="form-group form-full">
-          <label for="edit_demandado">Demandado</label>
-          <input type="text" id="edit_demandado" name="demandado" />
-        </div>
-
-        <div class="form-group form-full">
-          <label for="edit_telefono_demandante">Teléfono Demandante</label>
-          <div class="input-with-actions">
-            <input type="tel" id="edit_telefono_demandante" name="telefono_demandante" placeholder="Sin teléfono" />
-            <button type="button" class="btn-icon-action hidden" id="drawerCopyPhone" title="Copiar teléfono">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-              </svg>
-            </button>
-            <a class="btn-icon-action btn-whatsapp hidden" id="drawerWhatsapp" target="_blank" rel="noopener noreferrer" title="Abrir WhatsApp">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
-              </svg>
-            </a>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="edit_ultima_resolucion">Última Resolución</label>
-          <input type="text" id="edit_ultima_resolucion" name="ultima_resolucion" />
-        </div>
-
-        <div class="form-group">
-          <label for="edit_fecha_ultima">Fecha Última Res.</label>
-          <input type="text" id="edit_fecha_ultima" name="fecha_ultima" class="date-input" placeholder="DD/MM/YYYY" maxlength="10" />
-        </div>
-
-        <div class="form-group form-full">
-          <label for="edit_fecha_revision">Fecha de Revisión</label>
-          <div class="input-with-btn">
-            <input type="text" id="edit_fecha_revision" name="fecha_revision" class="date-input" placeholder="DD/MM/YYYY" maxlength="10" />
-            <button type="button" class="btn-inline-today" data-target="edit_fecha_revision">Hoy</button>
-          </div>
-        </div>
-
-        <div class="form-group form-full">
-          <label for="edit_notas">Notas / Observaciones</label>
-          <textarea id="edit_notas" name="notas" rows="4" placeholder="Añade notas o recordatorios del expediente..."></textarea>
-        </div>
-      </div>
-
-      <!-- Delete Zone -->
-      <div class="delete-zone" id="deleteZone">
-        <button type="button" class="btn-danger-ghost" id="btnAskDelete">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="3 6 5 6 21 6"></polyline>
-            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-          </svg>
-          <span>Eliminar expediente</span>
-        </button>
-
-        <div class="delete-confirm hidden" id="deleteConfirm">
-          <span>¿Eliminar este expediente?</span>
-          <div class="delete-confirm-actions">
-            <button type="button" class="btn-secondary btn-sm" id="btnCancelDelete">Cancelar</button>
-            <button type="button" class="btn-danger btn-sm" id="btnConfirmDelete">Eliminar</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="drawer-footer">
-        <button type="button" class="btn-secondary" id="btnCancelDrawer">Cancelar</button>
-        <button type="submit" class="btn-primary">Guardar Cambios</button>
-      </div>
-    </form>
-  </aside>
 
   <!-- Toast Notification -->
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>

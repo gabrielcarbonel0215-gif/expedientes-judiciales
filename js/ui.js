@@ -1,4 +1,65 @@
-import { buildWhatsAppUrl, escapeHtml } from './utils.js';
+import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getEspecialidadMeta } from './utils.js';
+
+export function renderPersonasGrid(personas, allExpedientes) {
+  const grid = document.getElementById('personasGrid');
+  grid.innerHTML = personas
+    .map((p) => {
+      const count = allExpedientes.filter((e) => e.encargado === p.id).length;
+      const initial = (p.nombre || 'G').trim().charAt(0).toUpperCase();
+      const label = count === 1 ? '1 expediente' : `${count} expedientes`;
+
+      return `
+        <button type="button" class="persona-card" data-persona-id="${escapeHtml(p.id)}">
+          <div class="persona-avatar">${escapeHtml(initial)}</div>
+          <h2 class="persona-name">${escapeHtml(p.nombre)}</h2>
+          <p class="persona-role">${escapeHtml(p.rol || 'Encargado de procesos')}</p>
+          <span class="persona-count-pill">${label}</span>
+        </button>
+      `;
+    })
+    .join('');
+}
+
+export function renderSidebar(personaExpedientes, activeEspecialidad) {
+  const nav = document.getElementById('sidebarNav');
+  const total = personaExpedientes.length;
+
+  const counts = {};
+  ESPECIALIDADES.forEach((esp) => {
+    counts[esp.name] = 0;
+  });
+  personaExpedientes.forEach((item) => {
+    const key = counts[item.especialidad] !== undefined ? item.especialidad : 'Otros';
+    counts[key] += 1;
+  });
+
+  const allItemHtml = `
+    <button type="button" class="sidebar-item ${activeEspecialidad === 'Todas' ? 'active' : ''}" data-especialidad="Todas">
+      <span class="sidebar-item-left">
+        <span class="sidebar-dot" style="background: #1D1D1F;"></span>
+        <span class="sidebar-label">Todas</span>
+      </span>
+      <span class="sidebar-pill">${total}</span>
+    </button>
+  `;
+
+  const espItemsHtml = ESPECIALIDADES.filter((esp) => esp.name !== 'Otros' || counts['Otros'] > 0)
+    .map((esp) => {
+      const activeClass = activeEspecialidad === esp.name ? 'active' : '';
+      return `
+        <button type="button" class="sidebar-item ${activeClass}" data-especialidad="${escapeHtml(esp.name)}">
+          <span class="sidebar-item-left">
+            <span class="sidebar-dot" style="background: ${esp.color};"></span>
+            <span class="sidebar-label">${escapeHtml(esp.name)}</span>
+          </span>
+          <span class="sidebar-pill">${counts[esp.name]}</span>
+        </button>
+      `;
+    })
+    .join('');
+
+  nav.innerHTML = allItemHtml + espItemsHtml;
+}
 
 function renderPhoneActions(phone) {
   if (!phone) return '';
@@ -21,6 +82,16 @@ function renderPhoneActions(phone) {
         <span>WA</span>
       </a>
     </div>
+  `;
+}
+
+function renderSpecialtyChip(especialidad) {
+  const meta = getEspecialidadMeta(especialidad);
+  return `
+    <span class="specialty-chip" style="background: ${meta.bg}; color: ${meta.color};">
+      <span class="specialty-chip-dot" style="background: ${meta.color};"></span>
+      ${escapeHtml(meta.name)}
+    </span>
   `;
 }
 
@@ -51,10 +122,10 @@ function renderRevisadoSwitch(item) {
   `;
 }
 
-export function renderKpis(allItems) {
-  const total = allItems.length;
-  const pendientes = allItems.filter((i) => i.pendiente).length;
-  const revisados = allItems.filter((i) => i.revisado).length;
+export function renderKpis(scopedItems) {
+  const total = scopedItems.length;
+  const pendientes = scopedItems.filter((i) => i.pendiente).length;
+  const revisados = scopedItems.filter((i) => i.revisado).length;
   const sinRevisar = total - revisados;
 
   document.getElementById('kpiTotal').textContent = total;
@@ -84,7 +155,10 @@ export function renderExpedientes(items) {
         <tr data-id="${id}">
           <td>
             <div class="cell-primary">${escapeHtml(item.expediente)}</div>
-            ${item.materia ? `<span class="materia-tag">${escapeHtml(item.materia)}</span>` : ''}
+            <div class="tags-row">
+              ${renderSpecialtyChip(item.especialidad)}
+              ${item.materia ? `<span class="materia-tag">${escapeHtml(item.materia)}</span>` : ''}
+            </div>
           </td>
           <td>
             <div class="cell-primary">${escapeHtml(item.juzgado_sala || '—')}</div>
@@ -123,7 +197,10 @@ export function renderExpedientes(items) {
           <div class="mobile-card-top">
             <div>
               <div class="cell-primary">${escapeHtml(item.expediente)}</div>
-              ${item.materia ? `<span class="materia-tag">${escapeHtml(item.materia)}</span>` : ''}
+              <div class="tags-row">
+                ${renderSpecialtyChip(item.especialidad)}
+                ${item.materia ? `<span class="materia-tag">${escapeHtml(item.materia)}</span>` : ''}
+              </div>
             </div>
             ${renderFechaRevision(item.fecha_revision)}
           </div>

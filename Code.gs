@@ -13,7 +13,9 @@
 const SHEET_NAME = 'Expedientes';
 const HEADERS = [
   'id',
+  'encargado',
   'expediente',
+  'especialidad',
   'materia',
   'juzgado_sala',
   'especialista_legal',
