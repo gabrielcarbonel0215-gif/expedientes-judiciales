@@ -193,15 +193,42 @@ function writePersonasLocal(personas) {
   localStorage.setItem(PERSONAS_KEY, JSON.stringify(personas));
 }
 
-function queuePersonaMutation(action, nombre, createdAt = null) {
+function queuePersonaMutation(action, nombre, createdAt = null, extra = {}) {
   const outbox = readPersonasOutbox();
   const key = normalizePersonaId(nombre);
-  outbox[key] = {
+  const next = {
     action,
     nombre: String(nombre || '').trim(),
-    created_at: createdAt || new Date().toISOString()
+    created_at: createdAt || new Date().toISOString(),
+    updated_at: new Date().toISOString()
   };
+  if (Object.prototype.hasOwnProperty.call(extra, 'avatar')) {
+    next.hasAvatar = true;
+    next.avatar = typeof extra.avatar === 'string' ? extra.avatar : '';
+  } else if (outbox[key]?.hasAvatar && action === 'upsert') {
+    next.hasAvatar = true;
+    next.avatar = outbox[key].avatar;
+  }
+  outbox[key] = next;
   writePersonasOutbox(outbox);
+}
+
+export async function updatePersonaAvatar(personaId, avatarValue) {
+  const targetNorm = normalizePersonaId(personaId);
+  const personas = fetchPersonas();
+  const target = personas.find(
+    (p) => p.id === targetNorm || normalizePersonaId(p.nombre) === targetNorm
+  );
+  if (!target) {
+    throw new Error('Perfil no encontrado.');
+  }
+
+  target.avatar = typeof avatarValue === 'string' ? avatarValue : '';
+  writePersonasLocal(personas);
+
+  queuePersonaMutation('upsert', target.nombre, target.created_at, { avatar: target.avatar });
+  await pushPendingChanges('Guardando avatar...');
+  return target;
 }
 
 export async function createPersona({ nombre, rol }) {
@@ -349,6 +376,7 @@ function reconcilePersonasFromServer(serverPersonas, serverExpedientes) {
       id: localMatch?.id || normId,
       nombre: cleanName,
       rol: localMatch?.rol || 'Encargado de procesos',
+      avatar: typeof sp.avatar === 'string' ? sp.avatar : (localMatch?.avatar || ''),
       created_at: sp.created_at || localMatch?.created_at || new Date().toISOString()
     });
   }
@@ -379,8 +407,11 @@ function reconcilePersonasFromServer(serverPersonas, serverExpedientes) {
           id: normId,
           nombre: entry.nombre,
           rol: 'Encargado de procesos',
+          avatar: entry.hasAvatar ? entry.avatar : '',
           created_at: entry.created_at || new Date().toISOString()
         });
+      } else if (entry.hasAvatar) {
+        byNorm.get(normId).avatar = entry.avatar;
       }
     }
   }
@@ -566,15 +597,25 @@ async function flushPersonasOutboxInternal() {
     await workerFetch('/api/personas', {
       method: 'POST',
       body: {
-        personas: upserts.map(([, entry]) => ({
-          nombre: entry.nombre,
-          created_at: entry.created_at
-        }))
+        personas: upserts.map(([, entry]) => {
+          const payload = {
+            nombre: entry.nombre,
+            created_at: entry.created_at
+          };
+          if (entry.hasAvatar) {
+            payload.avatar = entry.avatar;
+          }
+          return payload;
+        })
       }
     });
     const latest = readPersonasOutbox();
     for (const [key, entry] of upserts) {
-      if (latest[key]?.action === 'upsert' && latest[key]?.created_at === entry.created_at) {
+      if (
+        latest[key]?.action === 'upsert' &&
+        latest[key]?.created_at === entry.created_at &&
+        latest[key]?.updated_at === entry.updated_at
+      ) {
         delete latest[key];
       }
     }

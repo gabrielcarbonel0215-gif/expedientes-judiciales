@@ -12,15 +12,20 @@ import {
   getSyncState,
   subscribeSyncStatus,
   syncWithCloud,
-  updateExpediente
-} from './api.js?v=20261205-13';
+  updateExpediente,
+  updatePersonaAvatar
+} from './api.js?v=20261205-14';
 import {
+  AVATAR_EMOJIS,
+  AVATAR_GRADIENTS,
+  applyAvatarToElement,
+  parseAvatarConfig,
   renderExpedientes,
   renderKpis,
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261205-13';
+} from './ui.js?v=20261205-14';
 import {
   buildWhatsAppUrl,
   detectEspecialidad,
@@ -31,7 +36,7 @@ import {
   matchesGrupoSection,
   parseWorkbookSheets,
   readExcelWorkbook
-} from './utils.js?v=20261205-13';
+} from './utils.js?v=20261205-14';
 
 // PIN de seguridad para eliminar perfiles de encargado desde la pantalla inicial
 const DELETE_PROFILE_PIN = '1234';
@@ -371,7 +376,8 @@ function isAnyModalOpen() {
     clearListModal,
     deletePersonaModal,
     addGrupoModal,
-    editorPinModal
+    editorPinModal,
+    avatarModal
   ].some((modal) => modal && !modal.classList.contains('hidden'));
 }
 
@@ -383,6 +389,150 @@ function closeAllModalsSilently() {
   if (!deletePersonaModal.classList.contains('hidden')) closeDeletePersonaModal(true);
   if (!addGrupoModal.classList.contains('hidden')) closeAddGrupoModal(true);
   if (!editorPinModal.classList.contains('hidden')) closeEditorPinModal(true);
+  if (avatarModal && !avatarModal.classList.contains('hidden')) closeAvatarModal(true);
+}
+
+const avatarModal = document.getElementById('avatarModal');
+const avatarBackdrop = document.getElementById('avatarBackdrop');
+const avatarPreviewCircle = document.getElementById('avatarPreviewCircle');
+const avatarPreviewName = document.getElementById('avatarPreviewName');
+const avatarModeSegmented = document.getElementById('avatarModeSegmented');
+const avatarTabPhoto = document.getElementById('avatarTabPhoto');
+const avatarTabMonogram = document.getElementById('avatarTabMonogram');
+const avatarTabEmoji = document.getElementById('avatarTabEmoji');
+const avatarFileInput = document.getElementById('avatarFileInput');
+const avatarMonogramPalette = document.getElementById('avatarMonogramPalette');
+const avatarEmojiGrid = document.getElementById('avatarEmojiGrid');
+const avatarCustomEmoji = document.getElementById('avatarCustomEmoji');
+const avatarEmojiPalette = document.getElementById('avatarEmojiPalette');
+
+const avatarDraft = {
+  personaId: null,
+  tab: 'monogram',
+  photoDataUrl: '',
+  monogramBg: 'apple-blue',
+  emoji: '⚖️',
+  emojiBg: 'sky',
+  resetRequested: false
+};
+
+function buildAvatarValueFromDraft() {
+  if (avatarDraft.resetRequested) return '';
+  if (avatarDraft.tab === 'photo') {
+    return avatarDraft.photoDataUrl || '';
+  }
+  if (avatarDraft.tab === 'emoji') {
+    return JSON.stringify({
+      type: 'emoji',
+      emoji: String(avatarDraft.emoji || '⚖️').trim() || '⚖️',
+      bg: avatarDraft.emojiBg || 'sky'
+    });
+  }
+  return JSON.stringify({
+    type: 'monogram',
+    bg: avatarDraft.monogramBg || 'apple-blue'
+  });
+}
+
+function renderAvatarModalUI() {
+  const persona = state.personas.find((p) => p.id === avatarDraft.personaId);
+  if (!persona) return;
+
+  avatarPreviewName.textContent = persona.nombre;
+  applyAvatarToElement(avatarPreviewCircle, persona, buildAvatarValueFromDraft());
+
+  avatarModeSegmented.querySelectorAll('[data-avatar-tab]').forEach((btn) => {
+    const active = btn.dataset.avatarTab === avatarDraft.tab;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+
+  avatarTabPhoto.classList.toggle('hidden', avatarDraft.tab !== 'photo');
+  avatarTabMonogram.classList.toggle('hidden', avatarDraft.tab !== 'monogram');
+  avatarTabEmoji.classList.toggle('hidden', avatarDraft.tab !== 'emoji');
+
+  avatarMonogramPalette.innerHTML = AVATAR_GRADIENTS.map((g) => {
+    const active = g.id === avatarDraft.monogramBg ? ' active' : '';
+    return `<button type="button" class="avatar-color-swatch${active}" data-monogram-bg="${g.id}" style="background:${g.css}" title="${g.label}" aria-label="${g.label}"></button>`;
+  }).join('');
+
+  avatarEmojiPalette.innerHTML = AVATAR_GRADIENTS.map((g) => {
+    const active = g.id === avatarDraft.emojiBg ? ' active' : '';
+    return `<button type="button" class="avatar-color-swatch${active}" data-emoji-bg="${g.id}" style="background:${g.css}" title="${g.label}" aria-label="${g.label}"></button>`;
+  }).join('');
+
+  avatarEmojiGrid.innerHTML = AVATAR_EMOJIS.map((em) => {
+    const active = em === avatarDraft.emoji ? ' active' : '';
+    return `<button type="button" class="avatar-emoji-btn${active}" data-emoji-choice="${em}">${em}</button>`;
+  }).join('');
+
+  avatarCustomEmoji.value = AVATAR_EMOJIS.includes(avatarDraft.emoji) ? '' : avatarDraft.emoji;
+}
+
+function openAvatarModal(personaId) {
+  const persona = state.personas.find((p) => p.id === personaId);
+  if (!persona) return;
+
+  const cfg = parseAvatarConfig(persona.avatar || '');
+  avatarDraft.personaId = persona.id;
+  avatarDraft.resetRequested = false;
+  avatarDraft.photoDataUrl = cfg.type === 'photo' ? cfg.src : '';
+  avatarDraft.monogramBg = cfg.type === 'monogram' ? cfg.bg : 'apple-blue';
+  avatarDraft.emoji = cfg.type === 'emoji' ? cfg.emoji : '⚖️';
+  avatarDraft.emojiBg = cfg.type === 'emoji' ? cfg.bg : 'sky';
+  avatarDraft.tab = cfg.type === 'photo' ? 'photo' : cfg.type === 'emoji' ? 'emoji' : 'monogram';
+
+  avatarFileInput.value = '';
+  renderAvatarModalUI();
+
+  avatarBackdrop.classList.remove('hidden');
+  avatarModal.classList.remove('hidden');
+  if (history.state?.modal !== 'avatar') {
+    history.pushState({ ...(history.state || {}), modal: 'avatar' }, '');
+  }
+}
+
+function closeAvatarModal(skipHistory = false) {
+  avatarModal.classList.add('hidden');
+  avatarBackdrop.classList.add('hidden');
+  avatarDraft.personaId = null;
+  if (!skipHistory && history.state?.modal === 'avatar') {
+    history.back();
+  }
+}
+
+function cropAndCompressAvatarFile(file) {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const size = Math.min(img.width, img.height);
+        const sx = (img.width - size) / 2;
+        const sy = (img.height - size) / 2;
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, sx, sy, size, size, 0, 0, 256, 256);
+
+        let dataUrl = canvas.toDataURL('image/webp', 0.8);
+        if (!dataUrl.startsWith('data:image/webp')) {
+          dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+        }
+        resolve(dataUrl);
+      } catch (err) {
+        reject(err);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('No se pudo leer la imagen seleccionada.'));
+    };
+    img.src = objectUrl;
+  });
 }
 
 function triggerInputShake(inputEl) {
@@ -440,7 +590,7 @@ function enterWorkspace(personaId, { skipHistory = false } = {}) {
     b.setAttribute('aria-selected', String(isAll));
   });
 
-  activePersonaAvatar.textContent = persona.nombre.trim().charAt(0).toUpperCase();
+  applyAvatarToElement(activePersonaAvatar, persona);
   activePersonaName.textContent = persona.nombre;
 
   welcomeScreen.classList.add('hidden');
@@ -951,11 +1101,12 @@ function setupListInteractions(container) {
 
 function refreshActiveView() {
   if (state.activePersonaId) {
-    const stillExists = state.personas.some((p) => p.id === state.activePersonaId);
-    if (!stillExists) {
+    const activePersona = state.personas.find((p) => p.id === state.activePersonaId);
+    if (!activePersona) {
       returnToWelcome({ skipHistory: true });
       return;
     }
+    applyAvatarToElement(activePersonaAvatar, activePersona);
     refreshWorkspace();
   } else {
     renderPersonasGrid(state.personas, state.expedientes);
@@ -1042,8 +1193,14 @@ async function loadData() {
 }
 
 function bindEvents() {
-  // Welcome Screen: Select Persona, Delete Persona or Add Persona
+  // Welcome Screen: Select Persona, Edit Avatar, Delete Persona or Add Persona
   personasGrid.addEventListener('click', (e) => {
+    const editAvatarBtn = e.target.closest('[data-action="edit-avatar"]');
+    if (editAvatarBtn) {
+      e.stopPropagation();
+      openAvatarModal(editAvatarBtn.dataset.personaId);
+      return;
+    }
     const deleteBtn = e.target.closest('[data-action="delete-persona"]');
     if (deleteBtn) {
       e.stopPropagation();
@@ -1062,11 +1219,116 @@ function bindEvents() {
 
   personasGrid.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
-    if (e.target.closest('[data-action="delete-persona"]')) return;
+    if (e.target.closest('[data-action="delete-persona"], [data-action="edit-avatar"]')) return;
     const card = e.target.closest('.persona-card[data-persona-id]');
     if (card) {
       e.preventDefault();
       enterWorkspace(card.dataset.personaId);
+    }
+  });
+
+  // Avatar Customizer Flow
+  document.getElementById('btnCloseAvatarModal').addEventListener('click', () => closeAvatarModal());
+  document.getElementById('btnCancelAvatar').addEventListener('click', () => closeAvatarModal());
+  avatarBackdrop.addEventListener('click', () => closeAvatarModal());
+
+  avatarModeSegmented.addEventListener('click', (e) => {
+    const tabBtn = e.target.closest('[data-avatar-tab]');
+    if (!tabBtn) return;
+    avatarDraft.tab = tabBtn.dataset.avatarTab;
+    avatarDraft.resetRequested = false;
+    renderAvatarModalUI();
+  });
+
+  document.getElementById('btnChooseAvatarPhoto').addEventListener('click', () => {
+    avatarFileInput.click();
+  });
+
+  avatarFileInput.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await cropAndCompressAvatarFile(file);
+      avatarDraft.photoDataUrl = dataUrl;
+      avatarDraft.tab = 'photo';
+      avatarDraft.resetRequested = false;
+      renderAvatarModalUI();
+    } catch (err) {
+      showToast(err.message || 'No se pudo procesar la imagen.', 'error');
+    }
+  });
+
+  avatarMonogramPalette.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-monogram-bg]');
+    if (!btn) return;
+    avatarDraft.monogramBg = btn.dataset.monogramBg;
+    avatarDraft.resetRequested = false;
+    renderAvatarModalUI();
+  });
+
+  avatarEmojiPalette.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-emoji-bg]');
+    if (!btn) return;
+    avatarDraft.emojiBg = btn.dataset.emojiBg;
+    avatarDraft.resetRequested = false;
+    renderAvatarModalUI();
+  });
+
+  avatarEmojiGrid.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-emoji-choice]');
+    if (!btn) return;
+    avatarDraft.emoji = btn.dataset.emojiChoice;
+    avatarDraft.resetRequested = false;
+    renderAvatarModalUI();
+  });
+
+  avatarCustomEmoji.addEventListener('input', (e) => {
+    const val = String(e.target.value || '').trim();
+    if (val) {
+      avatarDraft.emoji = val;
+      avatarDraft.resetRequested = false;
+      applyAvatarToElement(
+        avatarPreviewCircle,
+        state.personas.find((p) => p.id === avatarDraft.personaId),
+        buildAvatarValueFromDraft()
+      );
+      avatarEmojiGrid.querySelectorAll('.avatar-emoji-btn').forEach((b) => b.classList.remove('active'));
+    }
+  });
+
+  document.getElementById('btnResetAvatar').addEventListener('click', () => {
+    avatarDraft.resetRequested = true;
+    avatarDraft.photoDataUrl = '';
+    avatarDraft.tab = 'monogram';
+    avatarDraft.monogramBg = 'apple-blue';
+    const persona = state.personas.find((p) => p.id === avatarDraft.personaId);
+    if (persona) {
+      applyAvatarToElement(avatarPreviewCircle, persona, '');
+    }
+  });
+
+  document.getElementById('btnSaveAvatar').addEventListener('click', async () => {
+    if (!avatarDraft.personaId) return;
+    if (avatarDraft.tab === 'photo' && !avatarDraft.photoDataUrl && !avatarDraft.resetRequested) {
+      showToast('Elige una foto primero o selecciona Monograma/Emoji.', 'error');
+      return;
+    }
+    const saveBtn = document.getElementById('btnSaveAvatar');
+    saveBtn.disabled = true;
+    try {
+      const nextValue = buildAvatarValueFromDraft();
+      const updated = await updatePersonaAvatar(avatarDraft.personaId, nextValue);
+      state.personas = fetchPersonas();
+      renderPersonasGrid(state.personas, state.expedientes);
+      if (state.activePersonaId === updated.id) {
+        applyAvatarToElement(activePersonaAvatar, updated);
+      }
+      closeAvatarModal();
+      showToast(nextValue ? 'Avatar actualizado.' : 'Avatar restablecido.');
+    } catch (err) {
+      showToast(err.message || 'No se pudo guardar el avatar.', 'error');
+    } finally {
+      saveBtn.disabled = false;
     }
   });
 
@@ -1491,6 +1753,7 @@ function bindEvents() {
       if (!deletePersonaModal.classList.contains('hidden')) closeDeletePersonaModal();
       if (!addGrupoModal.classList.contains('hidden')) closeAddGrupoModal();
       if (!editorPinModal.classList.contains('hidden')) closeEditorPinModal();
+      if (!avatarModal.classList.contains('hidden')) closeAvatarModal();
     }
   });
 

@@ -7,7 +7,7 @@
   <meta name="description" content="Aplicación minimalista estilo Apple para la gestión y seguimiento de expedientes judiciales." />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&family=Instrument+Sans:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261205-13" />
+  <link rel="stylesheet" href="styles.css?v=20261205-14" />
 </head>
 <body>
   <!-- 1. Pantalla de Inicio: Selector de Personas -->
@@ -694,6 +694,74 @@
     </form>
   </div>
 
-  <script type="module" src="js/app.js?v=20261205-13"></script>
+  <!-- 9. Modal: Personalizar Avatar (Estilo Contactos iOS) -->
+  <div class="backdrop hidden" id="avatarBackdrop" aria-hidden="true"></div>
+  <div class="mini-modal avatar-modal hidden" id="avatarModal" role="dialog" aria-modal="true" aria-labelledby="avatarModalTitle">
+    <div class="mini-modal-header">
+      <h2 id="avatarModalTitle">Personalizar avatar</h2>
+      <button type="button" class="btn-icon-close" id="btnCloseAvatarModal" aria-label="Cerrar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div class="mini-modal-body avatar-modal-body">
+      <div class="avatar-preview-stage">
+        <div class="avatar-preview-circle" id="avatarPreviewCircle">G</div>
+        <div class="avatar-preview-name" id="avatarPreviewName">Gabriel</div>
+      </div>
+
+      <div class="mode-segmented avatar-segmented" id="avatarModeSegmented" role="tablist" aria-label="Tipo de avatar">
+        <button type="button" class="mode-seg-btn" data-avatar-tab="photo" role="tab" aria-selected="false">Foto</button>
+        <button type="button" class="mode-seg-btn active" data-avatar-tab="monogram" role="tab" aria-selected="true">Monograma</button>
+        <button type="button" class="mode-seg-btn" data-avatar-tab="emoji" role="tab" aria-selected="false">Emoji</button>
+      </div>
+
+      <div class="avatar-tab-panel hidden" id="avatarTabPhoto" role="tabpanel">
+        <input type="file" id="avatarFileInput" accept="image/*" class="hidden" />
+        <button type="button" class="btn-avatar-upload" id="btnChooseAvatarPhoto">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+            <circle cx="12" cy="13" r="4"></circle>
+          </svg>
+          <span>Elegir foto del dispositivo</span>
+        </button>
+        <p class="avatar-upload-hint">Recorte cuadrado automático (256×256 px) optimizado para sincronizar.</p>
+      </div>
+
+      <div class="avatar-tab-panel" id="avatarTabMonogram" role="tabpanel">
+        <span class="avatar-section-label">Color o degradado</span>
+        <div class="avatar-color-grid" id="avatarMonogramPalette"></div>
+      </div>
+
+      <div class="avatar-tab-panel hidden" id="avatarTabEmoji" role="tabpanel">
+        <span class="avatar-section-label">Elige un ícono o emoji</span>
+        <div class="avatar-emoji-grid" id="avatarEmojiGrid"></div>
+        <div class="avatar-custom-emoji-row">
+          <input
+            type="text"
+            id="avatarCustomEmoji"
+            class="avatar-custom-emoji-input"
+            maxlength="8"
+            placeholder="O escribe cualquier emoji..."
+            aria-label="Emoji personalizado"
+          />
+        </div>
+        <span class="avatar-section-label">Fondo pastel</span>
+        <div class="avatar-color-grid" id="avatarEmojiPalette"></div>
+      </div>
+
+      <div class="mini-modal-footer avatar-modal-footer">
+        <button type="button" class="btn-avatar-reset" id="btnResetAvatar">Restablecer</button>
+        <div class="avatar-footer-actions">
+          <button type="button" class="btn-secondary" id="btnCancelAvatar">Cancelar</button>
+          <button type="button" class="btn-primary" id="btnSaveAvatar">Guardar avatar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js?v=20261205-14"></script>
 </body>
 </html>

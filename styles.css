@@ -172,6 +172,13 @@ button {
   background: rgba(255, 59, 48, 0.12);
 }
 
+.persona-avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .persona-avatar {
   width: 64px;
   height: 64px;
@@ -185,6 +192,51 @@ button {
   justify-content: center;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
   user-select: none;
+  overflow: hidden;
+}
+
+.persona-avatar.has-photo {
+  background: #E5E5EA;
+}
+
+.persona-avatar .avatar-img,
+.persona-pill-avatar .avatar-img,
+.avatar-preview-circle .avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.persona-avatar .avatar-emoji {
+  font-size: 28px;
+  line-height: 1;
+}
+
+.btn-edit-avatar {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #FFFFFF;
+  background: #F2F2F7;
+  color: #3A3A3C;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+  opacity: 0.9;
+  transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.btn-edit-avatar:hover {
+  opacity: 1;
+  background: #007AFF;
+  color: #FFFFFF;
+  transform: scale(1.06);
 }
 
 .persona-avatar-add {
@@ -552,6 +604,13 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.persona-pill-avatar .avatar-emoji {
+  font-size: 15px;
+  line-height: 1;
 }
 
 .mode-segmented {
@@ -2252,4 +2311,205 @@ button {
     padding: 7px 8px;
     font-size: 0.78rem;
   }
+}
+
+/* ==========================================================================
+   Modal Personalizador de Avatar (Estilo Contactos iOS)
+   ========================================================================== */
+
+.avatar-modal {
+  width: min(420px, calc(100vw - 24px));
+}
+
+.avatar-modal-body {
+  gap: 14px;
+}
+
+.avatar-preview-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0 2px;
+}
+
+.avatar-preview-circle {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: #0277BD;
+  color: #FFFFFF;
+  font-family: var(--font-display);
+  font-size: 36px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+  overflow: hidden;
+  user-select: none;
+}
+
+.avatar-preview-circle.has-photo {
+  background: #E5E5EA;
+}
+
+.avatar-preview-circle .avatar-emoji {
+  font-size: 44px;
+  line-height: 1;
+}
+
+.avatar-preview-name {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.avatar-segmented {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.avatar-segmented .mode-seg-btn {
+  justify-content: center;
+  padding: 7px 10px;
+}
+
+.avatar-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.avatar-section-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.btn-avatar-upload {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1.5px dashed rgba(0, 122, 255, 0.45);
+  background: rgba(0, 122, 255, 0.06);
+  color: #007AFF;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-avatar-upload:hover {
+  background: rgba(0, 122, 255, 0.12);
+  border-color: #007AFF;
+}
+
+.avatar-upload-hint {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.avatar-color-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 8px;
+}
+
+.avatar-color-swatch {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.avatar-color-swatch:hover {
+  transform: scale(1.08);
+}
+
+.avatar-color-swatch.active {
+  box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #007AFF;
+  transform: scale(1.05);
+}
+
+.avatar-emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+
+.avatar-emoji-btn {
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  font-size: 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.14s ease;
+}
+
+.avatar-emoji-btn:hover {
+  background: var(--bg-card);
+  transform: scale(1.05);
+}
+
+.avatar-emoji-btn.active {
+  background: rgba(0, 122, 255, 0.12);
+  border-color: #007AFF;
+}
+
+.avatar-custom-emoji-row {
+  display: flex;
+}
+
+.avatar-custom-emoji-input {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+}
+
+.avatar-modal-footer {
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.avatar-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-avatar-reset {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  font-weight: 500;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.btn-avatar-reset:hover {
+  color: #FF3B30;
+  background: rgba(255, 59, 48, 0.08);
 }

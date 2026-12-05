@@ -222,7 +222,7 @@ function buildUpsertStatement(db, rec) {
 
 async function fetchActivePersonas(db) {
   const { results } = await db
-    .prepare('SELECT nombre, created_at, deleted FROM personas WHERE deleted = 0 ORDER BY created_at ASC')
+    .prepare('SELECT nombre, created_at, deleted, avatar FROM personas WHERE deleted = 0 ORDER BY created_at ASC')
     .all();
   return results || [];
 }
@@ -320,7 +320,7 @@ async function handleUpsertPersonas(request, env, origin) {
   }
 
   const { results: existingRows } = await env.DB.prepare(
-    'SELECT nombre, created_at, deleted FROM personas'
+    'SELECT nombre, created_at, deleted, avatar FROM personas'
   ).all();
 
   const byLower = new Map();
@@ -336,13 +336,17 @@ async function handleUpsertPersonas(request, env, origin) {
     const existing = byLower.get(cleanName.toLowerCase());
     const canonicalName = existing ? existing.nombre : cleanName;
     const createdAt = existing?.created_at || normalizeIsoTimestamp(raw?.created_at);
+    const hasAvatar = typeof raw === 'object' && raw !== null && Object.prototype.hasOwnProperty.call(raw, 'avatar');
+    const avatarValue = hasAvatar
+      ? (typeof raw.avatar === 'string' ? raw.avatar.slice(0, 65536) : '')
+      : (existing?.avatar || '');
 
     statements.push(
       env.DB.prepare(
-        `INSERT INTO personas (nombre, created_at, deleted)
-         VALUES (?, ?, 0)
-         ON CONFLICT(nombre) DO UPDATE SET deleted = 0`
-      ).bind(canonicalName, createdAt)
+        `INSERT INTO personas (nombre, created_at, deleted, avatar)
+         VALUES (?, ?, 0, ?)
+         ON CONFLICT(nombre) DO UPDATE SET deleted = 0, avatar = excluded.avatar`
+      ).bind(canonicalName, createdAt, avatarValue)
     );
   }
 

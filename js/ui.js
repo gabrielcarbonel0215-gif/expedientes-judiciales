@@ -1,11 +1,91 @@
-import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getEspecialidadMeta, matchesGrupoSection } from './utils.js?v=20261205-13';
+import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getEspecialidadMeta, matchesGrupoSection } from './utils.js?v=20261205-14';
+
+export const AVATAR_GRADIENTS = [
+  { id: 'apple-blue', label: 'Azul clásico', css: 'linear-gradient(135deg, #007AFF 0%, #0A58CA 100%)' },
+  { id: 'graphite', label: 'Grafito', css: 'linear-gradient(135deg, #8E8E93 0%, #48484A 100%)' },
+  { id: 'emerald', label: 'Esmeralda', css: 'linear-gradient(135deg, #34C759 0%, #1E8E3E 100%)' },
+  { id: 'coral', label: 'Coral', css: 'linear-gradient(135deg, #FF6961 0%, #E03E36 100%)' },
+  { id: 'lavender', label: 'Lavanda', css: 'linear-gradient(135deg, #AF52DE 0%, #7B2CBF 100%)' },
+  { id: 'amber', label: 'Ámbar', css: 'linear-gradient(135deg, #FF9F0A 0%, #D97706 100%)' },
+  { id: 'pastel-pink', label: 'Rosa pastel', css: 'linear-gradient(135deg, #FF85A1 0%, #E0527B 100%)' },
+  { id: 'sky', label: 'Cielo', css: 'linear-gradient(135deg, #5AC8FA 0%, #0077B6 100%)' }
+];
+
+export const AVATAR_EMOJIS = ['⚖️', '💼', '📚', '✨', '☕', '🐱', '🚀', '🌿', '🏛️', '📝', '🔍', '🌟'];
+
+export function getAvatarGradientCss(bgId) {
+  return (AVATAR_GRADIENTS.find((g) => g.id === bgId) || AVATAR_GRADIENTS[0]).css;
+}
+
+export function parseAvatarConfig(avatarStr) {
+  const raw = typeof avatarStr === 'string' ? avatarStr.trim() : '';
+  if (!raw) return { type: 'default' };
+  if (raw.startsWith('data:image/')) {
+    return { type: 'photo', src: raw };
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.type === 'monogram') {
+      return { type: 'monogram', bg: parsed.bg || 'apple-blue' };
+    }
+    if (parsed && parsed.type === 'emoji') {
+      return { type: 'emoji', emoji: String(parsed.emoji || '⚖️').trim() || '⚖️', bg: parsed.bg || 'sky' };
+    }
+  } catch {
+    // Ignore invalid JSON
+  }
+  return { type: 'default' };
+}
+
+export function applyAvatarToElement(el, persona, avatarOverride = undefined) {
+  if (!el) return;
+  const initial = (persona?.nombre || 'G').trim().charAt(0).toUpperCase() || 'G';
+  const raw = avatarOverride !== undefined ? avatarOverride : (persona?.avatar || '');
+  const cfg = parseAvatarConfig(raw);
+
+  el.classList.remove('has-photo', 'has-emoji', 'has-monogram');
+  el.style.background = '';
+  el.style.color = '';
+
+  if (cfg.type === 'photo') {
+    el.classList.add('has-photo');
+    el.innerHTML = `<img class="avatar-img" src="${escapeHtml(cfg.src)}" alt="" />`;
+  } else if (cfg.type === 'monogram') {
+    el.classList.add('has-monogram');
+    el.style.background = getAvatarGradientCss(cfg.bg);
+    el.style.color = '#ffffff';
+    el.textContent = initial;
+  } else if (cfg.type === 'emoji') {
+    el.classList.add('has-emoji');
+    el.style.background = getAvatarGradientCss(cfg.bg);
+    el.innerHTML = `<span class="avatar-emoji">${escapeHtml(cfg.emoji)}</span>`;
+  } else {
+    el.textContent = initial;
+  }
+}
+
+function renderPersonaAvatarMarkup(persona) {
+  const initial = (persona?.nombre || 'G').trim().charAt(0).toUpperCase() || 'G';
+  const cfg = parseAvatarConfig(persona?.avatar || '');
+  if (cfg.type === 'photo') {
+    return `<div class="persona-avatar has-photo"><img class="avatar-img" src="${escapeHtml(cfg.src)}" alt="" /></div>`;
+  }
+  if (cfg.type === 'monogram') {
+    const bg = getAvatarGradientCss(cfg.bg);
+    return `<div class="persona-avatar has-monogram" style="background:${escapeHtml(bg)};color:#ffffff">${escapeHtml(initial)}</div>`;
+  }
+  if (cfg.type === 'emoji') {
+    const bg = getAvatarGradientCss(cfg.bg);
+    return `<div class="persona-avatar has-emoji" style="background:${escapeHtml(bg)}"><span class="avatar-emoji">${escapeHtml(cfg.emoji)}</span></div>`;
+  }
+  return `<div class="persona-avatar">${escapeHtml(initial)}</div>`;
+}
 
 export function renderPersonasGrid(personas, allExpedientes) {
   const grid = document.getElementById('personasGrid');
   const cardsHtml = personas
     .map((p) => {
       const count = allExpedientes.filter((e) => e.encargado === p.id).length;
-      const initial = (p.nombre || 'G').trim().charAt(0).toUpperCase();
       const label = count === 1 ? '1 expediente' : `${count} expedientes`;
 
       return `
@@ -24,7 +104,23 @@ export function renderPersonasGrid(personas, allExpedientes) {
               <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
             </svg>
           </button>
-          <div class="persona-avatar">${escapeHtml(initial)}</div>
+          <div class="persona-avatar-wrap">
+            ${renderPersonaAvatarMarkup(p)}
+            <button
+              type="button"
+              class="btn-edit-avatar"
+              data-action="edit-avatar"
+              data-persona-id="${escapeHtml(p.id)}"
+              data-persona-name="${escapeHtml(p.nombre)}"
+              title="Personalizar avatar"
+              aria-label="Personalizar avatar de ${escapeHtml(p.nombre)}"
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 20h9"></path>
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+              </svg>
+            </button>
+          </div>
           <h3 class="persona-name">${escapeHtml(p.nombre)}</h3>
           <span class="persona-count-pill">${label}</span>
         </div>
