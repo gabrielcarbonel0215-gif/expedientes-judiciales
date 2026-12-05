@@ -2,23 +2,25 @@ import {
   bulkImportExpedientes,
   clearExpedientesForPersona,
   createExpediente,
+  createGrupo,
   createPersona,
   deleteExpediente,
   deletePersona,
+  fetchGrupos,
   fetchPersonas,
   getCachedExpedientes,
   getSyncState,
   subscribeSyncStatus,
   syncWithCloud,
   updateExpediente
-} from './api.js?v=20261205-7';
+} from './api.js?v=20261205-8';
 import {
   renderExpedientes,
   renderKpis,
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261205-7';
+} from './ui.js?v=20261205-8';
 import {
   buildWhatsAppUrl,
   detectEspecialidad,
@@ -29,10 +31,10 @@ import {
   getCompletenessScore,
   getEspecialidadMeta,
   getTodayFormatted,
-  isAvitrasaItem,
+  matchesGrupoSection,
   parseWorkbookSheets,
   readExcelWorkbook
-} from './utils.js?v=20261205-7';
+} from './utils.js?v=20261205-8';
 
 // PIN de seguridad para eliminar perfiles de encargado desde la pantalla inicial
 const DELETE_PROFILE_PIN = '1234';
@@ -41,9 +43,11 @@ const FOCUS_SYNC_THROTTLE_MS = 2000;
 
 const state = {
   personas: [],
+  grupos: [],
   activePersonaId: null,
   expedientes: [],
   especialidad: 'Todas',
+  activeGrupo: null,
   filter: 'todos',
   search: '',
   sortMode: 'completeness',
@@ -100,6 +104,7 @@ const fieldEspecialidad = document.getElementById('field_especialidad');
 const fieldMateria = document.getElementById('field_materia');
 const fieldJuzgado = document.getElementById('field_juzgado_sala');
 const fieldEspecialista = document.getElementById('field_especialista_legal');
+const fieldGrupo = document.getElementById('field_grupo');
 const fieldDemandante = document.getElementById('field_demandante');
 const fieldDemandado = document.getElementById('field_demandado');
 const patrocinadoSegmented = document.getElementById('patrocinadoSegmented');
@@ -151,6 +156,12 @@ const deletePersonaPin = document.getElementById('delete_persona_pin');
 const deletePersonaError = document.getElementById('deletePersonaError');
 const btnConfirmDeletePersona = document.getElementById('btnConfirmDeletePersona');
 
+// Add Grupo Modal Controls
+const grupoBackdrop = document.getElementById('grupoBackdrop');
+const addGrupoModal = document.getElementById('addGrupoModal');
+const addGrupoForm = document.getElementById('addGrupoForm');
+const grupoNombreInput = document.getElementById('grupo_nombre');
+
 const STATUS_CLASSES = ['is-synced', 'is-syncing', 'is-pending', 'is-error'];
 
 function applyStatusClasses(el, mode) {
@@ -181,12 +192,14 @@ function getPersonaExpedientes() {
 
 function getSpecialtyExpedientes() {
   const personaItems = getPersonaExpedientes();
-  if (state.especialidad === 'Archivados') {
+  if (!state.activeGrupo && state.especialidad === 'Archivados') {
     return personaItems.filter((item) => item.archivado);
   }
   const activeItems = personaItems.filter((item) => !item.archivado);
+  if (state.activeGrupo) {
+    return activeItems.filter((item) => matchesGrupoSection(item, state.activeGrupo));
+  }
   if (state.especialidad === 'Todas') return activeItems;
-  if (state.especialidad === 'AVITRASA') return activeItems.filter(isAvitrasaItem);
   return activeItems.filter((item) => item.especialidad === state.especialidad);
 }
 
@@ -231,17 +244,23 @@ function refreshWorkspace() {
   const personaItems = getPersonaExpedientes();
   const activePersonaItems = personaItems.filter((item) => !item.archivado);
   const specialtyItems = getSpecialtyExpedientes();
-  const isArchiveView = state.especialidad === 'Archivados';
+  const isArchiveView = !state.activeGrupo && state.especialidad === 'Archivados';
 
-  workspaceTitle.textContent =
-    state.especialidad === 'Todas' ? 'Todas las especialidades' : state.especialidad;
+  workspaceTitle.textContent = state.activeGrupo
+    ? state.activeGrupo
+    : state.especialidad === 'Todas'
+      ? 'Todas las especialidades'
+      : state.especialidad;
   workspaceSubtitle.textContent = persona
     ? isArchiveView
       ? `Expedientes archivados de ${persona.nombre}`
       : `Gestionando procesos de ${persona.nombre}`
     : '';
 
-  renderSidebar(personaItems, state.especialidad);
+  renderSidebar(personaItems, state.especialidad, {
+    grupos: state.grupos,
+    activeGrupo: state.activeGrupo
+  });
   renderKpis(isArchiveView ? activePersonaItems : specialtyItems);
   renderExpedientes(getFilteredExpedientes(), {
     hasAnyInPersona: activePersonaItems.length > 0,
@@ -278,7 +297,8 @@ function isAnyModalOpen() {
     addPersonaModal,
     importModal,
     clearListModal,
-    deletePersonaModal
+    deletePersonaModal,
+    addGrupoModal
   ].some((modal) => modal && !modal.classList.contains('hidden'));
 }
 
@@ -288,6 +308,7 @@ function closeAllModalsSilently() {
   if (!importModal.classList.contains('hidden')) closeImportModal(true);
   if (!clearListModal.classList.contains('hidden')) closeClearModal(true);
   if (!deletePersonaModal.classList.contains('hidden')) closeDeletePersonaModal(true);
+  if (!addGrupoModal.classList.contains('hidden')) closeAddGrupoModal(true);
 }
 
 function triggerInputShake(inputEl) {
@@ -328,6 +349,7 @@ function enterWorkspace(personaId, { skipHistory = false } = {}) {
 
   state.activePersonaId = persona.id;
   state.especialidad = 'Todas';
+  state.activeGrupo = null;
   state.filter = 'todos';
   state.search = '';
   searchInput.value = '';
@@ -398,6 +420,34 @@ function closeAddPersonaModal(silent = false) {
   if (!silent) popModalHistory('addPersona');
 }
 
+function openAddGrupoModal() {
+  addGrupoForm.reset();
+  grupoBackdrop.classList.remove('hidden');
+  addGrupoModal.classList.remove('hidden');
+  pushModalHistory('addGrupo');
+  setTimeout(() => grupoNombreInput.focus(), 20);
+}
+
+function closeAddGrupoModal(silent = false) {
+  grupoBackdrop.classList.add('hidden');
+  addGrupoModal.classList.add('hidden');
+  if (!silent) popModalHistory('addGrupo');
+}
+
+function renderGrupoSelectOptions(selectedValue = '') {
+  const options = ['<option value="">Ninguna</option>'];
+  const list = [...state.grupos];
+  if (selectedValue && !list.some((g) => g.toLowerCase() === selectedValue.toLowerCase())) {
+    list.push(selectedValue);
+  }
+  for (const g of list) {
+    const safe = g.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    options.push(`<option value="${safe}">${safe}</option>`);
+  }
+  fieldGrupo.innerHTML = options.join('');
+  fieldGrupo.value = selectedValue || '';
+}
+
 // Wide Modal (Create / Edit)
 function updateModalSpecialtyBadge(espName) {
   const meta = getEspecialidadMeta(espName);
@@ -450,6 +500,7 @@ function openCreateModal() {
       : 'Otros';
   fieldEspecialidad.value = defaultEsp;
   updateModalSpecialtyBadge(defaultEsp);
+  renderGrupoSelectOptions(state.activeGrupo || '');
 
   modalTitle.textContent = 'Nuevo Expediente';
   modalSubtitle.textContent = 'Completa los datos del proceso judicial';
@@ -484,6 +535,7 @@ function openEditModal(id) {
   fieldMateria.value = item.materia;
   fieldJuzgado.value = item.juzgado_sala;
   fieldEspecialista.value = item.especialista_legal;
+  renderGrupoSelectOptions(item.grupo || '');
   fieldDemandante.value = item.demandante;
   fieldDemandado.value = item.demandado;
   setPatrocinadoSelection(item.patrocinado || '');
@@ -790,6 +842,7 @@ async function runBackgroundSync() {
   const res = await syncWithCloud({ silent: true });
   if (res.synced && !isAnyModalOpen()) {
     state.personas = res.personas || fetchPersonas();
+    state.grupos = res.grupos || fetchGrupos();
     state.expedientes = res.records;
     refreshActiveView();
   }
@@ -814,6 +867,7 @@ function startAutoSyncLoop() {
 async function loadData() {
   // 1. Carga instantánea desde caché localStorage
   state.personas = fetchPersonas();
+  state.grupos = fetchGrupos();
   state.expedientes = getCachedExpedientes();
   renderPersonasGrid(state.personas, state.expedientes);
 
@@ -848,6 +902,7 @@ async function loadData() {
     const res = await syncWithCloud();
     lastBackgroundSyncAt = Date.now();
     state.personas = res.personas || fetchPersonas();
+    state.grupos = res.grupos || fetchGrupos();
     state.expedientes = res.records;
     refreshActiveView();
   } finally {
@@ -951,11 +1006,45 @@ function bindEvents() {
   sidebarBackdrop.addEventListener('click', closeSidebarMobile);
 
   sidebarNav.addEventListener('click', (e) => {
+    if (e.target.closest('#btnAddGrupo')) {
+      openAddGrupoModal();
+      return;
+    }
+    const grupoBtn = e.target.closest('[data-grupo]');
+    if (grupoBtn) {
+      state.activeGrupo = grupoBtn.dataset.grupo;
+      state.especialidad = 'Todas';
+      closeSidebarMobile();
+      refreshWorkspace();
+      return;
+    }
     const btn = e.target.closest('[data-especialidad]');
     if (!btn) return;
+    state.activeGrupo = null;
     state.especialidad = btn.dataset.especialidad;
     closeSidebarMobile();
     refreshWorkspace();
+  });
+
+  // Add Grupo Modal Flow
+  document.getElementById('btnCloseGrupoModal').addEventListener('click', () => closeAddGrupoModal());
+  document.getElementById('btnCancelGrupoModal').addEventListener('click', () => closeAddGrupoModal());
+  grupoBackdrop.addEventListener('click', () => closeAddGrupoModal());
+
+  addGrupoForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const nombre = grupoNombreInput.value.trim();
+    if (!nombre) return;
+
+    const createdName = await createGrupo(nombre);
+    state.grupos = fetchGrupos();
+    if (createdName) {
+      state.activeGrupo = createdName;
+      state.especialidad = 'Todas';
+    }
+    refreshWorkspace();
+    closeAddGrupoModal();
+    showToast(`Sección "${createdName || nombre}" agregada`);
   });
 
   // Search
@@ -1055,6 +1144,7 @@ function bindEvents() {
       materia: fieldMateria.value,
       juzgado_sala: fieldJuzgado.value,
       especialista_legal: fieldEspecialista.value,
+      grupo: fieldGrupo.value,
       demandante: fieldDemandante.value,
       demandado: fieldDemandado.value,
       patrocinado: getPatrocinadoSelection(),
@@ -1242,6 +1332,7 @@ function bindEvents() {
       if (!importModal.classList.contains('hidden')) closeImportModal();
       if (!clearListModal.classList.contains('hidden')) closeClearModal();
       if (!deletePersonaModal.classList.contains('hidden')) closeDeletePersonaModal();
+      if (!addGrupoModal.classList.contains('hidden')) closeAddGrupoModal();
     }
   });
 

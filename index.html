@@ -7,7 +7,7 @@
   <meta name="description" content="Aplicación minimalista estilo Apple para la gestión y seguimiento de expedientes judiciales." />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&family=Instrument+Sans:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261205-7" />
+  <link rel="stylesheet" href="styles.css?v=20261205-8" />
 </head>
 <body>
   <!-- 1. Pantalla de Inicio: Selector de Personas -->
@@ -399,9 +399,16 @@
               <input type="text" id="field_juzgado_sala" name="juzgado_sala" placeholder="Ej: 2° SALA LABORAL" />
             </div>
 
-            <div class="field-item field-span-2">
+            <div class="field-item">
               <label for="field_especialista_legal">Especialista/Fiscal</label>
               <input type="text" id="field_especialista_legal" name="especialista_legal" placeholder="Nombre del especialista/fiscal" />
+            </div>
+
+            <div class="field-item">
+              <label for="field_grupo">Carpeta / Sección</label>
+              <select id="field_grupo" name="grupo">
+                <option value="">Ninguna</option>
+              </select>
             </div>
           </div>
         </section>
@@ -639,6 +646,32 @@
     </form>
   </div>
 
-  <script type="module" src="js/app.js?v=20261205-7"></script>
+  <!-- 7. Modal: Nueva Sección / Carpeta -->
+  <div class="backdrop hidden" id="grupoBackdrop" aria-hidden="true"></div>
+  <div class="mini-modal hidden" id="addGrupoModal" role="dialog" aria-modal="true" aria-labelledby="addGrupoTitle">
+    <div class="mini-modal-header">
+      <h2 id="addGrupoTitle">Nueva Sección</h2>
+      <button type="button" class="btn-icon-close" id="btnCloseGrupoModal" aria-label="Cerrar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <form id="addGrupoForm" class="mini-modal-body">
+      <div class="settings-card">
+        <div class="field-item">
+          <label for="grupo_nombre">Nombre de la sección o carpeta <span class="req">*</span></label>
+          <input type="text" id="grupo_nombre" name="nombre" placeholder="Ej: AVITRASA, Clientes VIP..." required />
+        </div>
+      </div>
+      <div class="mini-modal-footer">
+        <button type="button" class="btn-secondary" id="btnCancelGrupoModal">Cancelar</button>
+        <button type="submit" class="btn-primary">Agregar</button>
+      </div>
+    </form>
+  </div>
+
+  <script type="module" src="js/app.js?v=20261205-8"></script>
 </body>
 </html>

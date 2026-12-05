@@ -32,6 +32,17 @@ export function isAvitrasaItem(item) {
   );
 }
 
+export function matchesGrupoSection(item, grupoName) {
+  if (!item || item.archivado || !grupoName) return false;
+  if (String(item.grupo || '').trim().toLowerCase() === String(grupoName).trim().toLowerCase()) {
+    return true;
+  }
+  if (String(grupoName).trim().toUpperCase() === 'AVITRASA') {
+    return isAvitrasaItem(item);
+  }
+  return false;
+}
+
 function stripAccentsUpper(text) {
   return String(text || '')
     .normalize('NFD')

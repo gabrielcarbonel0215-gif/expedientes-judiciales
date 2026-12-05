@@ -227,6 +227,73 @@ async function fetchActivePersonas(db) {
   return results || [];
 }
 
+async function fetchActiveGrupos(db) {
+  const { results } = await db
+    .prepare('SELECT nombre, created_at, deleted FROM grupos WHERE deleted = 0 ORDER BY created_at ASC')
+    .all();
+  return results || [];
+}
+
+async function handleGetGrupos(env, origin) {
+  const grupos = await fetchActiveGrupos(env.DB);
+  return jsonResponse({ ok: true, data: grupos }, 200, origin);
+}
+
+async function handleUpsertGrupos(request, env, origin) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ ok: false, error: 'JSON inválido' }, 400, origin);
+  }
+
+  const list = Array.isArray(body?.grupos)
+    ? body.grupos
+    : body?.nombre
+      ? [body]
+      : Array.isArray(body)
+        ? body
+        : null;
+
+  if (!list) {
+    return jsonResponse({ ok: false, error: 'Se esperaba "nombre" o arreglo "grupos"' }, 400, origin);
+  }
+
+  const { results: existingRows } = await env.DB.prepare(
+    'SELECT nombre, created_at, deleted FROM grupos'
+  ).all();
+
+  const byLower = new Map();
+  for (const row of existingRows || []) {
+    byLower.set(String(row.nombre || '').trim().toLowerCase(), row);
+  }
+
+  const statements = [];
+  for (const raw of list) {
+    const cleanName = String(typeof raw === 'string' ? raw : raw?.nombre || '').trim();
+    if (!cleanName) continue;
+
+    const existing = byLower.get(cleanName.toLowerCase());
+    const canonicalName = existing ? existing.nombre : cleanName;
+    const createdAt = existing?.created_at || normalizeIsoTimestamp(raw?.created_at);
+
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO grupos (nombre, created_at, deleted)
+         VALUES (?, ?, 0)
+         ON CONFLICT(nombre) DO UPDATE SET deleted = 0`
+      ).bind(canonicalName, createdAt)
+    );
+  }
+
+  if (statements.length) {
+    await env.DB.batch(statements);
+  }
+
+  const grupos = await fetchActiveGrupos(env.DB);
+  return jsonResponse({ ok: true, data: grupos }, 200, origin);
+}
+
 async function handleGetPersonas(env, origin) {
   const personas = await fetchActivePersonas(env.DB);
   return jsonResponse({ ok: true, data: personas }, 200, origin);
@@ -363,13 +430,18 @@ async function handleGetExpedientes(request, env, origin) {
   const sql = `SELECT ${SELECT_COLUMNS} FROM expedientes ${whereClause} ORDER BY updated_at DESC`;
 
   const stmt = params.length ? env.DB.prepare(sql).bind(...params) : env.DB.prepare(sql);
-  const [{ results }, personas] = await Promise.all([stmt.all(), fetchActivePersonas(env.DB)]);
+  const [{ results }, personas, grupos] = await Promise.all([
+    stmt.all(),
+    fetchActivePersonas(env.DB),
+    fetchActiveGrupos(env.DB)
+  ]);
 
   return jsonResponse(
     {
       ok: true,
       data: results || [],
       personas,
+      grupos,
       synced_at: new Date().toISOString()
     },
     200,
@@ -603,6 +675,14 @@ export default {
         (request.method === 'POST' && pathname === '/api/personas/delete')
       ) {
         return await handleDeletePersona(request, env, ctx, origin);
+      }
+
+      if (request.method === 'GET' && pathname === '/api/grupos') {
+        return await handleGetGrupos(env, origin);
+      }
+
+      if (request.method === 'POST' && pathname === '/api/grupos') {
+        return await handleUpsertGrupos(request, env, origin);
       }
 
       return jsonResponse({ ok: false, error: 'Ruta no encontrada' }, 404, origin);

@@ -1,12 +1,15 @@
-import { detectEspecialidad, generateId } from './utils.js?v=20261205-7';
+import { detectEspecialidad, generateId } from './utils.js?v=20261205-8';
 
 export const DEFAULT_WORKER_URL = 'https://expedientes-judiciales-api.savialex.workers.dev';
 
 const STORAGE_KEY = 'expedientes_app_v2';
 const OUTBOX_KEY = 'expedientes_sync_outbox_v1';
 const PERSONAS_OUTBOX_KEY = 'expedientes_personas_outbox_v1';
+const GRUPOS_OUTBOX_KEY = 'expedientes_grupos_outbox_v1';
 const LEGACY_STORAGE_KEYS = ['expedientes_judiciales_v1', 'expedientes_cloud_config_v1'];
 const PERSONAS_KEY = 'expedientes_personas_v1';
+const GRUPOS_KEY = 'expedientes_grupos_v1';
+const DEFAULT_GRUPOS = ['AVITRASA'];
 
 // Limpia claves antiguas
 LEGACY_STORAGE_KEYS.forEach((legacyKey) => {
@@ -127,8 +130,26 @@ function writePersonasOutbox(map) {
   localStorage.setItem(PERSONAS_OUTBOX_KEY, JSON.stringify(map));
 }
 
+function readGruposOutbox() {
+  try {
+    const raw = localStorage.getItem(GRUPOS_OUTBOX_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeGruposOutbox(map) {
+  localStorage.setItem(GRUPOS_OUTBOX_KEY, JSON.stringify(map));
+}
+
 function emitSyncState(patch) {
-  const outboxCount = Object.keys(readOutbox()).length + Object.keys(readPersonasOutbox()).length;
+  const outboxCount =
+    Object.keys(readOutbox()).length +
+    Object.keys(readPersonasOutbox()).length +
+    Object.keys(readGruposOutbox()).length;
   currentSyncState = {
     ...currentSyncState,
     ...patch,
@@ -208,6 +229,68 @@ export async function createPersona({ nombre, rol }) {
   queuePersonaMutation('upsert', cleanName, nowIso);
   await pushPendingChanges('Guardando perfil...');
   return newPersona;
+}
+
+export function fetchGrupos() {
+  const stored = localStorage.getItem(GRUPOS_KEY);
+  if (stored === null) {
+    localStorage.setItem(GRUPOS_KEY, JSON.stringify(DEFAULT_GRUPOS));
+    return [...DEFAULT_GRUPOS];
+  }
+  try {
+    const parsed = JSON.parse(stored);
+    return Array.isArray(parsed) ? parsed : [...DEFAULT_GRUPOS];
+  } catch {
+    return [...DEFAULT_GRUPOS];
+  }
+}
+
+export async function createGrupo(nombre) {
+  const cleanName = String(nombre || '').trim();
+  if (!cleanName) return null;
+
+  const grupos = fetchGrupos();
+  const existing = grupos.find((g) => g.toLowerCase() === cleanName.toLowerCase());
+  if (existing) return existing;
+
+  grupos.push(cleanName);
+  localStorage.setItem(GRUPOS_KEY, JSON.stringify(grupos));
+
+  const outbox = readGruposOutbox();
+  outbox[cleanName.toLowerCase()] = {
+    nombre: cleanName,
+    created_at: new Date().toISOString()
+  };
+  writeGruposOutbox(outbox);
+
+  await pushPendingChanges('Guardando sección...');
+  return cleanName;
+}
+
+function reconcileGruposFromServer(serverGrupos, serverExpedientes) {
+  const byLower = new Map();
+  for (const g of DEFAULT_GRUPOS) {
+    byLower.set(g.toLowerCase(), g);
+  }
+  for (const sg of serverGrupos || []) {
+    const clean = String(sg?.nombre || '').trim();
+    if (clean) byLower.set(clean.toLowerCase(), clean);
+  }
+  for (const exp of serverExpedientes || []) {
+    const clean = String(exp?.grupo || '').trim();
+    if (clean && !byLower.has(clean.toLowerCase())) {
+      byLower.set(clean.toLowerCase(), clean);
+    }
+  }
+  for (const pending of Object.values(readGruposOutbox())) {
+    const clean = String(pending?.nombre || '').trim();
+    if (clean && !byLower.has(clean.toLowerCase())) {
+      byLower.set(clean.toLowerCase(), clean);
+    }
+  }
+  const next = Array.from(byLower.values());
+  localStorage.setItem(GRUPOS_KEY, JSON.stringify(next));
+  return next;
 }
 
 export async function deletePersona(personaId) {
@@ -438,8 +521,9 @@ async function workerFetch(path, { method = 'GET', body = null } = {}) {
   return data;
 }
 
-function applyServerReconciliation(serverActiveRecords, serverPersonas) {
+function applyServerReconciliation(serverActiveRecords, serverPersonas, serverGrupos) {
   const personas = reconcilePersonasFromServer(serverPersonas, serverActiveRecords);
+  const grupos = reconcileGruposFromServer(serverGrupos, serverActiveRecords);
   const byId = new Map();
 
   for (const raw of serverActiveRecords) {
@@ -465,7 +549,7 @@ function applyServerReconciliation(serverActiveRecords, serverPersonas) {
 
   const merged = Array.from(byId.values());
   writeLocal(merged);
-  return { records: merged, personas };
+  return { records: merged, personas, grupos };
 }
 
 async function flushPersonasOutboxInternal() {
@@ -516,8 +600,31 @@ async function flushPersonasOutboxInternal() {
   }
 }
 
+async function flushGruposOutboxInternal() {
+  const outbox = readGruposOutbox();
+  const entries = Object.entries(outbox);
+  if (!entries.length) return;
+
+  await workerFetch('/api/grupos', {
+    method: 'POST',
+    body: {
+      grupos: entries.map(([, entry]) => ({
+        nombre: entry.nombre,
+        created_at: entry.created_at
+      }))
+    }
+  });
+
+  const latest = readGruposOutbox();
+  for (const [key] of entries) {
+    delete latest[key];
+  }
+  writeGruposOutbox(latest);
+}
+
 async function flushOutboxInternal() {
   await flushPersonasOutboxInternal();
+  await flushGruposOutboxInternal();
 
   const outbox = readOutbox();
   const pendingList = Object.values(outbox);
@@ -573,7 +680,12 @@ export async function syncWithCloud({ silent = false } = {}) {
       const res = await workerFetch('/api/expedientes', { method: 'GET' });
       const serverRecords = Array.isArray(res?.data) ? res.data : [];
       const serverPersonas = Array.isArray(res?.personas) ? res.personas : [];
-      const { records, personas } = applyServerReconciliation(serverRecords, serverPersonas);
+      const serverGrupos = Array.isArray(res?.grupos) ? res.grupos : [];
+      const { records, personas, grupos } = applyServerReconciliation(
+        serverRecords,
+        serverPersonas,
+        serverGrupos
+      );
 
       const nowIso = res?.synced_at || new Date().toISOString();
       emitSyncState({
@@ -582,14 +694,23 @@ export async function syncWithCloud({ silent = false } = {}) {
         lastSyncAt: nowIso
       });
 
-      return { records, personas, synced: true, syncedAt: nowIso };
+      return { records, personas, grupos, synced: true, syncedAt: nowIso };
     } catch (err) {
-      const pendingCount = Object.keys(readOutbox()).length + Object.keys(readPersonasOutbox()).length;
+      const pendingCount =
+        Object.keys(readOutbox()).length +
+        Object.keys(readPersonasOutbox()).length +
+        Object.keys(readGruposOutbox()).length;
       emitSyncState({
         mode: pendingCount > 0 ? 'pending' : 'error',
         message: pendingCount > 0 ? 'Pendiente' : 'Sin conexión'
       });
-      return { records: readLocal(), personas: fetchPersonas(), synced: false, error: err };
+      return {
+        records: readLocal(),
+        personas: fetchPersonas(),
+        grupos: fetchGrupos(),
+        synced: false,
+        error: err
+      };
     }
   });
 }

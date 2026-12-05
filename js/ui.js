@@ -1,4 +1,4 @@
-import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getEspecialidadMeta, isAvitrasaItem } from './utils.js?v=20261205-7';
+import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getEspecialidadMeta, matchesGrupoSection } from './utils.js?v=20261205-8';
 
 export function renderPersonasGrid(personas, allExpedientes) {
   const grid = document.getElementById('personasGrid');
@@ -47,7 +47,11 @@ export function renderPersonasGrid(personas, allExpedientes) {
   grid.innerHTML = cardsHtml + addCardHtml;
 }
 
-export function renderSidebar(personaExpedientes, activeEspecialidad) {
+export function renderSidebar(
+  personaExpedientes,
+  activeEspecialidad,
+  { grupos = [], activeGrupo = null } = {}
+) {
   const nav = document.getElementById('sidebarNav');
   const activeItems = personaExpedientes.filter((item) => !item.archivado);
   const archivedCount = personaExpedientes.filter((item) => item.archivado).length;
@@ -62,8 +66,9 @@ export function renderSidebar(personaExpedientes, activeEspecialidad) {
     counts[key] += 1;
   });
 
+  const isAllActive = !activeGrupo && activeEspecialidad === 'Todas';
   const allItemHtml = `
-    <button type="button" class="sidebar-item ${activeEspecialidad === 'Todas' ? 'active' : ''}" data-especialidad="Todas">
+    <button type="button" class="sidebar-item ${isAllActive ? 'active' : ''}" data-especialidad="Todas">
       <span class="sidebar-item-left">
         <span class="sidebar-dot" style="background: #1D1D1F;"></span>
         <span class="sidebar-label">Todas</span>
@@ -74,7 +79,7 @@ export function renderSidebar(personaExpedientes, activeEspecialidad) {
 
   const espItemsHtml = ESPECIALIDADES.filter((esp) => esp.name !== 'Otros' || counts['Otros'] > 0)
     .map((esp) => {
-      const activeClass = activeEspecialidad === esp.name ? 'active' : '';
+      const activeClass = !activeGrupo && activeEspecialidad === esp.name ? 'active' : '';
       return `
         <button type="button" class="sidebar-item ${activeClass}" data-especialidad="${escapeHtml(esp.name)}">
           <span class="sidebar-item-left">
@@ -87,22 +92,34 @@ export function renderSidebar(personaExpedientes, activeEspecialidad) {
     })
     .join('');
 
-  const avitrasaCount = activeItems.filter(isAvitrasaItem).length;
+  const gruposItemsHtml = (grupos || [])
+    .map((grupo) => {
+      const count = activeItems.filter((item) => matchesGrupoSection(item, grupo)).length;
+      const isActive = activeGrupo && activeGrupo.toLowerCase() === grupo.toLowerCase();
+      return `
+        <button type="button" class="sidebar-item ${isActive ? 'active' : ''}" data-grupo="${escapeHtml(grupo)}">
+          <span class="sidebar-item-left">
+            <span class="sidebar-dot" style="background: #0D9488;"></span>
+            <span class="sidebar-label">${escapeHtml(grupo)}</span>
+          </span>
+          <span class="sidebar-pill">${count}</span>
+        </button>
+      `;
+    })
+    .join('');
 
-  const avitrasaHtml = `
+  const seccionesHtml = `
     <div class="sidebar-divider" role="separator"></div>
-    <button type="button" class="sidebar-item ${activeEspecialidad === 'AVITRASA' ? 'active' : ''}" data-especialidad="AVITRASA">
-      <span class="sidebar-item-left">
-        <span class="sidebar-dot" style="background: #0D9488;"></span>
-        <span class="sidebar-label">AVITRASA</span>
-      </span>
-      <span class="sidebar-pill">${avitrasaCount}</span>
-    </button>
+    <div class="sidebar-heading-row">
+      <span class="sidebar-heading-inline">Secciones</span>
+      <button type="button" class="btn-sidebar-add" id="btnAddGrupo" title="Agregar sección o carpeta" aria-label="Agregar sección o carpeta">+</button>
+    </div>
+    ${gruposItemsHtml}
   `;
 
   const archiveHtml = `
     <div class="sidebar-divider" role="separator"></div>
-    <button type="button" class="sidebar-item sidebar-item-archive ${activeEspecialidad === 'Archivados' ? 'active' : ''}" data-especialidad="Archivados">
+    <button type="button" class="sidebar-item sidebar-item-archive ${!activeGrupo && activeEspecialidad === 'Archivados' ? 'active' : ''}" data-especialidad="Archivados">
       <span class="sidebar-item-left">
         <span class="sidebar-archive-icon" aria-hidden="true">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -117,7 +134,7 @@ export function renderSidebar(personaExpedientes, activeEspecialidad) {
     </button>
   `;
 
-  nav.innerHTML = allItemHtml + espItemsHtml + avitrasaHtml + archiveHtml;
+  nav.innerHTML = allItemHtml + espItemsHtml + seccionesHtml + archiveHtml;
 }
 
 function renderPhoneActions(phone) {
