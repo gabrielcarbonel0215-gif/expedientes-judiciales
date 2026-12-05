@@ -7,6 +7,7 @@ export const ESPECIALIDADES = [
   { name: 'Civil', color: '#34C759', bg: 'rgba(52, 199, 89, 0.14)' },
   { name: 'Familia', color: '#FF9500', bg: 'rgba(255, 149, 0, 0.14)' },
   { name: 'Penal', color: '#FF3B30', bg: 'rgba(255, 59, 48, 0.12)' },
+  { name: 'Carpetas Fiscales', color: '#0EA5E9', bg: 'rgba(14, 165, 233, 0.14)' },
   { name: 'Contencioso Adm.', color: '#AF52DE', bg: 'rgba(175, 82, 222, 0.14)' },
   { name: 'Constitucional', color: '#5856D6', bg: 'rgba(88, 86, 214, 0.14)' },
   { name: 'Otros', color: '#8E8E93', bg: 'rgba(142, 142, 147, 0.14)' }
@@ -44,12 +45,18 @@ export function detectEspecialidad(expediente = '', materia = '', juzgado = '') 
   const mat = stripAccentsUpper(materia);
   const juz = stripAccentsUpper(juzgado);
 
-  const isLongFiscalCode = /^\d{8,}/.test(exp.replace(/[-.\s]/g, ''));
-  const isPenalByCode = exp.includes('-PE-') || exp.startsWith('CF') || exp.startsWith('C.F.') || isLongFiscalCode;
-  const isPenalByJuzgado = juz.includes('FISCALIA') || juz.includes('PENAL');
+  if (exp.includes('-PE-')) return 'Penal';
+
+  const isLongFiscalCode = /^\d{8,}/.test(exp);
+  const isCarpetaFiscal = exp.startsWith('CF') || exp.startsWith('C.F.') || isLongFiscalCode || juz.includes('FISCALIA');
+  if (isCarpetaFiscal) {
+    return 'Carpetas Fiscales';
+  }
+
+  const isPenalByJuzgado = juz.includes('PENAL');
   const isPenalByMateria = PENAL_KEYWORDS.some((kw) => mat.includes(kw));
 
-  if (isPenalByCode || isPenalByJuzgado || isPenalByMateria) {
+  if (isPenalByJuzgado || isPenalByMateria) {
     return 'Penal';
   }
 
