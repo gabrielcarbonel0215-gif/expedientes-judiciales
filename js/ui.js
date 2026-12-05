@@ -101,10 +101,7 @@ function renderPhoneActions(phone) {
 function renderSpecialtyChip(especialidad) {
   const meta = getEspecialidadMeta(especialidad);
   return `
-    <span class="specialty-chip" style="background: ${meta.bg}; color: ${meta.color};">
-      <span class="specialty-chip-dot" style="background: ${meta.color};"></span>
-      ${escapeHtml(meta.name)}
-    </span>
+    <span class="specialty-chip">${escapeHtml(meta.name)}</span>
   `;
 }
 
@@ -183,7 +180,7 @@ export function renderExpedientes(items, { hasAnyInPersona = true } = {}) {
       return `
         <tr data-id="${id}">
           <td>
-            <div class="cell-primary">${escapeHtml(item.expediente)}</div>
+            <div class="cell-exp-code">${escapeHtml(item.expediente)}</div>
             <div class="tags-row">
               ${renderSpecialtyChip(item.especialidad)}
               ${item.materia ? `<span class="materia-tag">${escapeHtml(item.materia)}</span>` : ''}
