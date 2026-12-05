@@ -1,4 +1,4 @@
-import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getEspecialidadMeta, matchesGrupoSection } from './utils.js?v=20261205-16';
+import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getEspecialidadMeta, matchesGrupoSection } from './utils.js?v=20261205-17';
 
 export const AVATAR_GRADIENTS = [
   { id: 'apple-blue', label: 'Azul clásico', css: 'linear-gradient(135deg, #007AFF 0%, #0A58CA 100%)' },
@@ -11,7 +11,13 @@ export const AVATAR_GRADIENTS = [
   { id: 'sky', label: 'Cielo', css: 'linear-gradient(135deg, #5AC8FA 0%, #0077B6 100%)' }
 ];
 
-export const AVATAR_EMOJIS = ['⚖️', '💼', '📚', '✨', '☕', '🐱', '🚀', '🌿', '🏛️', '📝', '🔍', '🌟'];
+export const AVATAR_EMOJIS = [
+  '⚖️', '💼', '📚', '✨', '☕', '🐱',
+  '🚀', '🌿', '🏛️', '📝', '🔍', '🌟',
+  '🦁', '🦊', '🐼', '🦋', '🌸', '🍀',
+  '🔥', '💎', '🎯', '🏆', '💡', '🎧',
+  '☀️', '🌙', '🌊', '🏔️', '🎨', '📌'
+];
 
 export function getAvatarGradientCss(bgId) {
   return (AVATAR_GRADIENTS.find((g) => g.id === bgId) || AVATAR_GRADIENTS[0]).css;
