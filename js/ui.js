@@ -1,4 +1,4 @@
-import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getEspecialidadMeta } from './utils.js';
+import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getEspecialidadMeta } from './utils.js?v=20261205-6';
 
 export function renderPersonasGrid(personas, allExpedientes) {
   const grid = document.getElementById('personasGrid');

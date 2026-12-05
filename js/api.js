@@ -1,4 +1,4 @@
-import { detectEspecialidad, generateId } from './utils.js';
+import { detectEspecialidad, generateId } from './utils.js?v=20261205-6';
 
 export const DEFAULT_WORKER_URL = 'https://expedientes-judiciales-api.savialex.workers.dev';
 
