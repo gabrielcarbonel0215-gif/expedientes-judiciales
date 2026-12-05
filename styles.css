@@ -745,6 +745,28 @@ button {
   color: #FFFFFF;
 }
 
+.sidebar-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 10px 8px;
+}
+
+.sidebar-item-archive {
+  color: var(--text-secondary);
+}
+
+.sidebar-archive-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.sidebar-item-archive.active .sidebar-archive-icon {
+  color: var(--text-primary);
+}
+
 .workspace {
   flex: 1;
   margin-left: var(--sidebar-width);
@@ -1235,6 +1257,84 @@ button {
 
 .ios-switch.ios-switch-amber input:checked + .ios-slider {
   background-color: #FF9500;
+}
+
+.ios-switch.ios-switch-slate input:checked + .ios-slider {
+  background-color: #4B5563;
+}
+
+.patrocinado-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: #E8F8EE;
+  color: #15803D;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.field-label-text {
+  font-size: 0.77rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.patrocinado-segmented {
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 3px;
+  gap: 3px;
+}
+
+.patrocinado-btn {
+  flex: 1;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.patrocinado-btn:hover {
+  color: var(--text-primary);
+}
+
+.patrocinado-btn.active {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.patrocinado-btn.active[data-patrocinado="demandante"],
+.patrocinado-btn.active[data-patrocinado="demandado"] {
+  background: #E8F8EE;
+  color: #15803D;
+}
+
+.btn-unarchive {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-unarchive:hover {
+  background: #E8F8EE;
+  border-color: #86EFAC;
+  color: #15803D;
 }
 
 .ios-switch input:checked + .ios-slider::before {

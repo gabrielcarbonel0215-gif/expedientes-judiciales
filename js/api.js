@@ -313,6 +313,12 @@ function reconcilePersonasFromServer(serverPersonas, serverExpedientes) {
   return next;
 }
 
+function normalizePatrocinado(value) {
+  const clean = String(value ?? '').trim().toLowerCase();
+  if (clean === 'demandante' || clean === 'demandado') return clean;
+  return '';
+}
+
 function normalizeRecord(raw, personas = null) {
   const activePersonas = personas || fetchPersonas();
   const expediente = String(raw.expediente ?? '').trim();
@@ -340,6 +346,8 @@ function normalizeRecord(raw, personas = null) {
     ultima_resolucion: String(raw.ultima_resolucion ?? '').trim(),
     fecha_ultima: String(raw.fecha_ultima ?? '').trim(),
     notas: String(raw.notas ?? '').trim(),
+    patrocinado: normalizePatrocinado(raw.patrocinado),
+    archivado: parseBoolValue(raw.archivado),
     updated_at: normalizeIsoDate(raw.updated_at),
     deleted: parseBoolValue(raw.deleted) ? 1 : 0
   };
@@ -364,6 +372,8 @@ function toWorkerPayload(record) {
     ultima_resolucion: record.ultima_resolucion || '',
     fecha_ultima: record.fecha_ultima || '',
     notas: record.notas || '',
+    patrocinado: normalizePatrocinado(record.patrocinado),
+    archivado: record.archivado ? 1 : 0,
     updated_at: normalizeIsoDate(record.updated_at),
     deleted: record.deleted ? 1 : 0
   };

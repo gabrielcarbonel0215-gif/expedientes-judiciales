@@ -342,6 +342,13 @@
               <span class="ios-slider"></span>
             </span>
           </label>
+          <label class="header-toggle-pill">
+            <span>Archivado</span>
+            <span class="ios-switch ios-switch-slate">
+              <input type="checkbox" id="field_archivado" name="archivado" />
+              <span class="ios-slider"></span>
+            </span>
+          </label>
         </div>
 
         <button type="button" class="btn-icon-close" id="btnCloseModal" aria-label="Cerrar ventana">
@@ -409,6 +416,16 @@
             <div class="field-item">
               <label for="field_demandado">Demandado</label>
               <input type="text" id="field_demandado" name="demandado" placeholder="Entidad o persona demandada" />
+            </div>
+
+            <div class="field-item field-span-2">
+              <span class="field-label-text">Patrocinamos a:</span>
+              <input type="hidden" id="field_patrocinado" name="patrocinado" value="" />
+              <div class="patrocinado-segmented" id="patrocinadoSegmented" role="radiogroup" aria-label="Patrocinamos a">
+                <button type="button" class="patrocinado-btn active" data-patrocinado="" aria-checked="true">Sin definir</button>
+                <button type="button" class="patrocinado-btn" data-patrocinado="demandante" aria-checked="false">Demandante</button>
+                <button type="button" class="patrocinado-btn" data-patrocinado="demandado" aria-checked="false">Demandado</button>
+              </div>
             </div>
 
             <div class="field-item field-span-2">

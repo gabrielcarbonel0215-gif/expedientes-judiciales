@@ -378,6 +378,8 @@ const EXPORT_FIELDS = [
   'fecha_revision',
   'ultima_resolucion',
   'fecha_ultima',
+  'patrocinado',
+  'archivado',
   'notas'
 ];
 
@@ -401,6 +403,8 @@ export function exportAsXlsx(records) {
     'Fecha de Revisión': item.fecha_revision || '',
     'Última Resolución': item.ultima_resolucion || '',
     'Fecha de la Última': item.fecha_ultima || '',
+    'Patrocinado': item.patrocinado || '',
+    'Archivado': item.archivado ? 'Sí' : 'No',
     'Notas': item.notas || ''
   }));
 

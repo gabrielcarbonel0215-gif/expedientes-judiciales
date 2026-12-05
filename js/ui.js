@@ -49,13 +49,15 @@ export function renderPersonasGrid(personas, allExpedientes) {
 
 export function renderSidebar(personaExpedientes, activeEspecialidad) {
   const nav = document.getElementById('sidebarNav');
-  const total = personaExpedientes.length;
+  const activeItems = personaExpedientes.filter((item) => !item.archivado);
+  const archivedCount = personaExpedientes.filter((item) => item.archivado).length;
+  const total = activeItems.length;
 
   const counts = {};
   ESPECIALIDADES.forEach((esp) => {
     counts[esp.name] = 0;
   });
-  personaExpedientes.forEach((item) => {
+  activeItems.forEach((item) => {
     const key = counts[item.especialidad] !== undefined ? item.especialidad : 'Otros';
     counts[key] += 1;
   });
@@ -85,7 +87,24 @@ export function renderSidebar(personaExpedientes, activeEspecialidad) {
     })
     .join('');
 
-  nav.innerHTML = allItemHtml + espItemsHtml;
+  const archiveHtml = `
+    <div class="sidebar-divider" role="separator"></div>
+    <button type="button" class="sidebar-item sidebar-item-archive ${activeEspecialidad === 'Archivados' ? 'active' : ''}" data-especialidad="Archivados">
+      <span class="sidebar-item-left">
+        <span class="sidebar-archive-icon" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="21 8 21 21 3 21 3 8"></polyline>
+            <rect x="1" y="3" width="22" height="5" rx="1"></rect>
+            <line x1="10" y1="12" x2="14" y2="12"></line>
+          </svg>
+        </span>
+        <span class="sidebar-label">Archivados</span>
+      </span>
+      <span class="sidebar-pill">${archivedCount}</span>
+    </button>
+  `;
+
+  nav.innerHTML = allItemHtml + espItemsHtml + archiveHtml;
 }
 
 function renderPhoneActions(phone) {
@@ -158,7 +177,29 @@ export function renderKpis(scopedItems) {
   document.getElementById('kpiSinRevisar').textContent = sinRevisar;
 }
 
-export function renderExpedientes(items, { hasAnyInPersona = true } = {}) {
+function renderParteName(name, isPatrocinado, secondaryClass = '') {
+  const safeName = escapeHtml(name || '—');
+  if (isPatrocinado && name) {
+    return `<span class="patrocinado-badge">${safeName}</span>`;
+  }
+  return secondaryClass ? `<span class="${secondaryClass}">${safeName}</span>` : `<span>${safeName}</span>`;
+}
+
+function renderUnarchiveButton(item) {
+  return `
+    <button type="button" class="btn-unarchive" data-action="unarchive" data-id="${escapeHtml(item.id)}" title="Sacar de archivados">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="21 8 21 21 3 21 3 8"></polyline>
+        <rect x="1" y="3" width="22" height="5" rx="1"></rect>
+        <polyline points="9.5 14 12 11.5 14.5 14"></polyline>
+        <line x1="12" y1="11.5" x2="12" y2="17"></line>
+      </svg>
+      <span>Desarchivar</span>
+    </button>
+  `;
+}
+
+export function renderExpedientes(items, { hasAnyInPersona = true, isArchiveView = false } = {}) {
   const tableBody = document.getElementById('tableBody');
   const mobileCards = document.getElementById('mobileCards');
   const emptyState = document.getElementById('emptyState');
@@ -171,7 +212,11 @@ export function renderExpedientes(items, { hasAnyInPersona = true } = {}) {
     mobileCards.innerHTML = '';
     emptyState.classList.remove('hidden');
 
-    if (hasAnyInPersona) {
+    if (isArchiveView) {
+      emptyTitle.textContent = 'No hay expedientes archivados';
+      emptyText.textContent = 'Los procesos que marques como archivados aparecerán aquí para consulta rápida.';
+      emptyActions.classList.add('hidden');
+    } else if (hasAnyInPersona) {
       emptyTitle.textContent = 'No se encontraron expedientes';
       emptyText.textContent = 'Prueba con otra búsqueda o cambia el filtro de estado.';
       emptyActions.classList.add('hidden');
@@ -191,6 +236,9 @@ export function renderExpedientes(items, { hasAnyInPersona = true } = {}) {
       const revLabel = item.revisado
         ? `Rev. ${escapeHtml(item.fecha_revision || 'Hoy')}`
         : 'Sin revisar';
+      const isDtePat = item.patrocinado === 'demandante';
+      const isDdoPat = item.patrocinado === 'demandado';
+
       return `
         <tr data-id="${id}">
           <td>
@@ -209,11 +257,11 @@ export function renderExpedientes(items, { hasAnyInPersona = true } = {}) {
             <div class="partes-stack">
               <div class="parte-line">
                 <span class="parte-role">DTE:</span>
-                <span>${escapeHtml(item.demandante || '—')}</span>
+                ${renderParteName(item.demandante, isDtePat)}
               </div>
               <div class="parte-line">
                 <span class="parte-role">DDO:</span>
-                <span class="cell-secondary">${escapeHtml(item.demandado || '—')}</span>
+                ${renderParteName(item.demandado, isDdoPat, 'cell-secondary')}
               </div>
               ${renderPhoneActions(item.telefono_demandante)}
             </div>
@@ -224,11 +272,17 @@ export function renderExpedientes(items, { hasAnyInPersona = true } = {}) {
           </td>
           <td>
             <div class="estado-cell">
-              <div class="estado-meta">
-                ${renderPendienteBadge(item)}
-                <span class="rev-date-text">${revLabel}</span>
-              </div>
-              ${renderRevisadoSwitch(item)}
+              ${
+                item.archivado
+                  ? renderUnarchiveButton(item)
+                  : `
+                    <div class="estado-meta">
+                      ${renderPendienteBadge(item)}
+                      <span class="rev-date-text">${revLabel}</span>
+                    </div>
+                    ${renderRevisadoSwitch(item)}
+                  `
+              }
             </div>
           </td>
         </tr>
@@ -239,6 +293,9 @@ export function renderExpedientes(items, { hasAnyInPersona = true } = {}) {
   mobileCards.innerHTML = items
     .map((item) => {
       const id = escapeHtml(item.id);
+      const isDtePat = item.patrocinado === 'demandante';
+      const isDdoPat = item.patrocinado === 'demandado';
+
       return `
         <article class="mobile-card" data-id="${id}">
           <div class="mobile-card-top">
@@ -255,18 +312,24 @@ export function renderExpedientes(items, { hasAnyInPersona = true } = {}) {
 
           <div class="mobile-card-meta">
             <div><strong>Juzgado:</strong> ${escapeHtml(item.juzgado_sala || '—')}</div>
-            <div><strong>Demandante:</strong> ${escapeHtml(item.demandante || '—')}</div>
-            <div><strong>Demandado:</strong> ${escapeHtml(item.demandado || '—')}</div>
+            <div><strong>Demandante:</strong> ${renderParteName(item.demandante, isDtePat)}</div>
+            <div><strong>Demandado:</strong> ${renderParteName(item.demandado, isDdoPat)}</div>
             ${item.ultima_resolucion ? `<div><strong>Última Res.:</strong> ${escapeHtml(item.ultima_resolucion)} ${item.fecha_ultima ? `(${escapeHtml(item.fecha_ultima)})` : ''}</div>` : ''}
             ${renderPhoneActions(item.telefono_demandante)}
           </div>
 
           <div class="mobile-card-footer">
-            <div>${renderPendienteBadge(item)}</div>
-            <div class="mobile-card-toggles">
-              <span class="cell-secondary">Revisado</span>
-              ${renderRevisadoSwitch(item)}
-            </div>
+            ${
+              item.archivado
+                ? `<div>${renderUnarchiveButton(item)}</div>`
+                : `
+                  <div>${renderPendienteBadge(item)}</div>
+                  <div class="mobile-card-toggles">
+                    <span class="cell-secondary">Revisado</span>
+                    ${renderRevisadoSwitch(item)}
+                  </div>
+                `
+            }
           </div>
         </article>
       `;

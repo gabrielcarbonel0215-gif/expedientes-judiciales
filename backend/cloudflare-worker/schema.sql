@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS expedientes (
   fecha_ultima TEXT NOT NULL DEFAULT '',
   notas TEXT NOT NULL DEFAULT '',
   grupo TEXT NOT NULL DEFAULT '',
+  patrocinado TEXT NOT NULL DEFAULT '',
+  archivado INTEGER NOT NULL DEFAULT 0,
   updated_at TEXT NOT NULL,
   deleted INTEGER NOT NULL DEFAULT 0
 );

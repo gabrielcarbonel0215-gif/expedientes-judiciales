@@ -34,6 +34,8 @@ const SELECT_COLUMNS = `
   fecha_ultima,
   notas,
   grupo,
+  patrocinado,
+  archivado,
   updated_at,
   deleted
 `;
@@ -118,6 +120,12 @@ function normalizeCompositeKey(encargado, expediente) {
   return `${enc}::${exp}`;
 }
 
+function normalizePatrocinado(value) {
+  const clean = String(value ?? '').trim().toLowerCase();
+  if (clean === 'demandante' || clean === 'demandado') return clean;
+  return '';
+}
+
 function normalizeRecord(raw, forcedId = null) {
   const id = forcedId || String(raw?.id ?? '').trim();
   const encargado = String(raw?.encargado ?? '').trim() || 'gabriel';
@@ -140,6 +148,8 @@ function normalizeRecord(raw, forcedId = null) {
     fecha_ultima: String(raw?.fecha_ultima ?? '').trim(),
     notas: String(raw?.notas ?? '').trim(),
     grupo: String(raw?.grupo ?? '').trim(),
+    patrocinado: normalizePatrocinado(raw?.patrocinado),
+    archivado: toIntFlag(raw?.archivado),
     updated_at: normalizeIsoTimestamp(raw?.updated_at),
     deleted: toIntFlag(raw?.deleted)
   };
@@ -161,8 +171,8 @@ function buildUpsertStatement(db, rec) {
         id, encargado, expediente, especialidad, materia, juzgado_sala,
         especialista_legal, demandante, demandado, telefono_demandante,
         revisado, pendiente, fecha_revision, ultima_resolucion, fecha_ultima,
-        notas, grupo, updated_at, deleted
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        notas, grupo, patrocinado, archivado, updated_at, deleted
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         encargado = excluded.encargado,
         expediente = excluded.expediente,
@@ -180,6 +190,8 @@ function buildUpsertStatement(db, rec) {
         fecha_ultima = excluded.fecha_ultima,
         notas = excluded.notas,
         grupo = excluded.grupo,
+        patrocinado = excluded.patrocinado,
+        archivado = excluded.archivado,
         updated_at = excluded.updated_at,
         deleted = excluded.deleted`
     )
@@ -201,6 +213,8 @@ function buildUpsertStatement(db, rec) {
       rec.fecha_ultima,
       rec.notas,
       rec.grupo,
+      rec.patrocinado,
+      rec.archivado,
       rec.updated_at,
       rec.deleted
     );

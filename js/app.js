@@ -101,6 +101,8 @@ const fieldJuzgado = document.getElementById('field_juzgado_sala');
 const fieldEspecialista = document.getElementById('field_especialista_legal');
 const fieldDemandante = document.getElementById('field_demandante');
 const fieldDemandado = document.getElementById('field_demandado');
+const fieldPatrocinado = document.getElementById('field_patrocinado');
+const patrocinadoSegmented = document.getElementById('patrocinadoSegmented');
 const fieldTelefono = document.getElementById('field_telefono_demandante');
 const fieldUltimaRes = document.getElementById('field_ultima_resolucion');
 const fieldFechaUltima = document.getElementById('field_fecha_ultima');
@@ -108,6 +110,7 @@ const fieldFechaRevision = document.getElementById('field_fecha_revision');
 const fieldNotas = document.getElementById('field_notas');
 const fieldRevisado = document.getElementById('field_revisado');
 const fieldPendiente = document.getElementById('field_pendiente');
+const fieldArchivado = document.getElementById('field_archivado');
 
 const modalCopyPhone = document.getElementById('modalCopyPhone');
 const modalWhatsapp = document.getElementById('modalWhatsapp');
@@ -178,18 +181,25 @@ function getPersonaExpedientes() {
 
 function getSpecialtyExpedientes() {
   const personaItems = getPersonaExpedientes();
-  if (state.especialidad === 'Todas') return personaItems;
-  return personaItems.filter((item) => item.especialidad === state.especialidad);
+  if (state.especialidad === 'Archivados') {
+    return personaItems.filter((item) => item.archivado);
+  }
+  const activeItems = personaItems.filter((item) => !item.archivado);
+  if (state.especialidad === 'Todas') return activeItems;
+  return activeItems.filter((item) => item.especialidad === state.especialidad);
 }
 
 function getFilteredExpedientes() {
   const scoped = getSpecialtyExpedientes();
+  const isArchiveView = state.especialidad === 'Archivados';
   const query = state.search.trim().toLowerCase();
 
   const filtered = scoped.filter((item) => {
-    if (state.filter === 'pendientes' && !item.pendiente) return false;
-    if (state.filter === 'revisados' && !item.revisado) return false;
-    if (state.filter === 'sin_revisar' && item.revisado) return false;
+    if (!isArchiveView) {
+      if (state.filter === 'pendientes' && !item.pendiente) return false;
+      if (state.filter === 'revisados' && !item.revisado) return false;
+      if (state.filter === 'sin_revisar' && item.revisado) return false;
+    }
 
     if (!query) return true;
 
@@ -218,18 +228,23 @@ function refreshWorkspace() {
   if (!state.activePersonaId) return;
   const persona = state.personas.find((p) => p.id === state.activePersonaId);
   const personaItems = getPersonaExpedientes();
+  const activePersonaItems = personaItems.filter((item) => !item.archivado);
   const specialtyItems = getSpecialtyExpedientes();
+  const isArchiveView = state.especialidad === 'Archivados';
 
   workspaceTitle.textContent =
     state.especialidad === 'Todas' ? 'Todas las especialidades' : state.especialidad;
   workspaceSubtitle.textContent = persona
-    ? `Gestionando procesos de ${persona.nombre}`
+    ? isArchiveView
+      ? `Expedientes archivados de ${persona.nombre}`
+      : `Gestionando procesos de ${persona.nombre}`
     : '';
 
   renderSidebar(personaItems, state.especialidad);
-  renderKpis(specialtyItems);
+  renderKpis(isArchiveView ? activePersonaItems : specialtyItems);
   renderExpedientes(getFilteredExpedientes(), {
-    hasAnyInPersona: personaItems.length > 0
+    hasAnyInPersona: activePersonaItems.length > 0,
+    isArchiveView
   });
 }
 
@@ -408,13 +423,28 @@ function resetDeleteConfirmation() {
   deleteConfirm.classList.add('hidden');
 }
 
+function setPatrocinadoSelection(value) {
+  const normalized = value === 'demandante' || value === 'demandado' ? value : '';
+  fieldPatrocinado.value = normalized;
+  patrocinadoSegmented.querySelectorAll('.patrocinado-btn').forEach((btn) => {
+    const isMatch = btn.dataset.patrocinado === normalized;
+    btn.classList.toggle('active', isMatch);
+    btn.setAttribute('aria-checked', String(isMatch));
+  });
+}
+
 function openCreateModal() {
   state.editingId = null;
   state.manualSpecialtyOverride = false;
   expedienteForm.reset();
   fieldId.value = '';
+  setPatrocinadoSelection('');
+  fieldArchivado.checked = false;
 
-  const defaultEsp = state.especialidad !== 'Todas' ? state.especialidad : 'Otros';
+  const defaultEsp =
+    state.especialidad !== 'Todas' && state.especialidad !== 'Archivados'
+      ? state.especialidad
+      : 'Otros';
   fieldEspecialidad.value = defaultEsp;
   updateModalSpecialtyBadge(defaultEsp);
 
@@ -453,6 +483,7 @@ function openEditModal(id) {
   fieldEspecialista.value = item.especialista_legal;
   fieldDemandante.value = item.demandante;
   fieldDemandado.value = item.demandado;
+  setPatrocinadoSelection(item.patrocinado || '');
   fieldTelefono.value = item.telefono_demandante;
   fieldUltimaRes.value = item.ultima_resolucion;
   fieldFechaUltima.value = item.fecha_ultima;
@@ -460,6 +491,7 @@ function openEditModal(id) {
   fieldNotas.value = item.notas;
   fieldRevisado.checked = Boolean(item.revisado);
   fieldPendiente.checked = Boolean(item.pendiente);
+  fieldArchivado.checked = Boolean(item.archivado);
 
   updateModalPhoneActions(item.telefono_demandante);
 
@@ -656,8 +688,40 @@ async function copyPhoneToClipboard(phone) {
   }
 }
 
+async function handleUnarchiveExpediente(id) {
+  const idx = state.expedientes.findIndex((exp) => exp.id === id);
+  if (idx === -1) return;
+
+  const updated = {
+    ...state.expedientes[idx],
+    archivado: false
+  };
+
+  state.expedientes[idx] = updated;
+  refreshWorkspace();
+
+  try {
+    const res = await updateExpediente(updated);
+    if (res?.record) {
+      const pos = state.expedientes.findIndex((exp) => exp.id === res.record.id);
+      if (pos !== -1) state.expedientes[pos] = res.record;
+    }
+    applySyncFeedback(res, 'Expediente desarchivado');
+  } catch (err) {
+    console.error(err);
+    showToast('Error al desarchivar expediente');
+  }
+}
+
 function setupListInteractions(container) {
   container.addEventListener('click', (e) => {
+    const unarchiveBtn = e.target.closest('[data-action="unarchive"]');
+    if (unarchiveBtn) {
+      e.stopPropagation();
+      handleUnarchiveExpediente(unarchiveBtn.dataset.id);
+      return;
+    }
+
     const copyBtn = e.target.closest('[data-action="copy-phone"]');
     if (copyBtn) {
       e.stopPropagation();
@@ -968,6 +1032,13 @@ function bindEvents() {
     });
   });
 
+  // Patrocinado segmented control inside Modal
+  patrocinadoSegmented.addEventListener('click', (e) => {
+    const btn = e.target.closest('.patrocinado-btn');
+    if (!btn) return;
+    setPatrocinadoSelection(btn.dataset.patrocinado || '');
+  });
+
   // Phone actions inside Modal
   fieldTelefono.addEventListener('input', (e) => {
     updateModalPhoneActions(e.target.value);
@@ -990,9 +1061,11 @@ function bindEvents() {
       especialista_legal: fieldEspecialista.value,
       demandante: fieldDemandante.value,
       demandado: fieldDemandado.value,
+      patrocinado: fieldPatrocinado.value,
       telefono_demandante: fieldTelefono.value,
       revisado: fieldRevisado.checked,
       pendiente: fieldPendiente.checked,
+      archivado: fieldArchivado.checked,
       fecha_revision: fieldFechaRevision.value,
       ultima_resolucion: fieldUltimaRes.value,
       fecha_ultima: fieldFechaUltima.value,
