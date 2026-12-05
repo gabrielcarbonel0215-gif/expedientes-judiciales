@@ -7,7 +7,7 @@
   <meta name="description" content="Aplicación minimalista estilo Apple para la gestión y seguimiento de expedientes judiciales." />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&family=Instrument+Sans:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261205-3" />
+  <link rel="stylesheet" href="styles.css?v=20261205-4" />
 </head>
 <body>
   <!-- 1. Pantalla de Inicio: Selector de Personas -->
@@ -256,7 +256,7 @@
               <thead>
                 <tr>
                   <th>Expediente y materia</th>
-                  <th>Juzgado / Especialista</th>
+                  <th>Juzgado / Especialista/Fiscal</th>
                   <th>Partes procesales</th>
                   <th>Última resolución</th>
                   <th class="th-right">Estado y revisión</th>
@@ -398,8 +398,8 @@
             </div>
 
             <div class="field-item field-span-2">
-              <label for="field_especialista_legal">Especialista Legal</label>
-              <input type="text" id="field_especialista_legal" name="especialista_legal" placeholder="Nombre del especialista legal" />
+              <label for="field_especialista_legal">Especialista/Fiscal</label>
+              <input type="text" id="field_especialista_legal" name="especialista_legal" placeholder="Nombre del especialista/fiscal" />
             </div>
           </div>
         </section>
@@ -637,6 +637,6 @@
     </form>
   </div>
 
-  <script type="module" src="js/app.js?v=20261205-3"></script>
+  <script type="module" src="js/app.js?v=20261205-4"></script>
 </body>
 </html>

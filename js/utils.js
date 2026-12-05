@@ -394,7 +394,7 @@ export function exportAsXlsx(records) {
     'Carpeta / Hoja': item.grupo || '',
     'Materia': item.materia || '',
     'Juzgado / Sala': item.juzgado_sala || '',
-    'Especialista Legal': item.especialista_legal || '',
+    'Especialista/Fiscal': item.especialista_legal || '',
     'Demandante': item.demandante || '',
     'Demandado': item.demandado || '',
     'Teléfono Demandante': item.telefono_demandante || '',

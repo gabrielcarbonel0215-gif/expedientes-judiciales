@@ -251,7 +251,7 @@ export function renderExpedientes(items, { hasAnyInPersona = true, isArchiveView
           </td>
           <td>
             <div class="cell-primary">${escapeHtml(item.juzgado_sala || '—')}</div>
-            <div class="cell-secondary">${escapeHtml(item.especialista_legal || 'Sin especialista')}</div>
+            <div class="cell-secondary">${escapeHtml(item.especialista_legal || 'Sin especialista/fiscal')}</div>
           </td>
           <td>
             <div class="partes-stack">
