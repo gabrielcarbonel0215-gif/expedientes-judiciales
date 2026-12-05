@@ -618,36 +618,48 @@
         <span id="modalCloudSummary">Sin conexión configurada (Modo Local)</span>
       </div>
 
+      <button type="button" class="btn-primary btn-share-magic hidden" id="btnCopyMagicLink">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+        </svg>
+        <span>Copiar enlace para compartir</span>
+      </button>
+
       <div class="settings-card cloud-fields">
         <div class="field-item">
-          <label for="cloud_worker_url">URL del Cloudflare Worker <span class="req">*</span></label>
-          <input
-            type="url"
-            id="cloud_worker_url"
-            name="workerUrl"
-            placeholder="https://expedientes-judiciales-api.tu-usuario.workers.dev"
-            autocomplete="off"
-            required
-          />
-        </div>
-        <div class="field-item">
-          <label for="cloud_api_key">API Key (<code>X-API-Key</code>) <span class="req">*</span></label>
+          <label for="cloud_api_key">Clave de acceso del estudio <span class="req">*</span></label>
           <div class="api-key-group">
             <input
               type="password"
               id="cloud_api_key"
               name="apiKey"
-              placeholder="Pega tu API_SECRET de Cloudflare"
+              placeholder="Pega tu clave de acceso"
               autocomplete="off"
               required
             />
-            <button type="button" class="btn-inline-action" id="btnToggleApiKey" title="Mostrar u ocultar API Key">Ver</button>
+            <button type="button" class="btn-inline-action" id="btnToggleApiKey" title="Mostrar u ocultar clave">Ver</button>
           </div>
         </div>
+
+        <details class="cloud-advanced">
+          <summary>Configuración avanzada (URL del Worker)</summary>
+          <div class="field-item cloud-advanced-field">
+            <label for="cloud_worker_url">URL del Cloudflare Worker</label>
+            <input
+              type="url"
+              id="cloud_worker_url"
+              name="workerUrl"
+              placeholder="https://expedientes-judiciales-api.savialex.workers.dev"
+              autocomplete="off"
+              required
+            />
+          </div>
+        </details>
       </div>
 
       <p class="cloud-help-text">
-        Tus credenciales se guardan únicamente en el <code>localStorage</code> de este dispositivo y nunca en el código público.
+        Tu clave se guarda únicamente en el <code>localStorage</code> de este dispositivo y nunca en el código público.
       </p>
 
       <div class="mini-modal-footer cloud-modal-footer">
@@ -656,6 +668,77 @@
           <button type="button" class="btn-secondary" id="btnCancelCloudModal">Cancelar</button>
           <button type="submit" class="btn-primary" id="btnSaveCloudConfig">Guardar y sincronizar</button>
         </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- 7. Modal: Acceso rápido del estudio (sin enlace mágico) -->
+  <div class="backdrop hidden" id="studioAccessBackdrop" aria-hidden="true"></div>
+  <div class="mini-modal cloud-modal hidden" id="studioAccessModal" role="dialog" aria-modal="true" aria-labelledby="studioAccessTitle">
+    <div class="mini-modal-header">
+      <h2 id="studioAccessTitle">Clave de acceso del estudio</h2>
+      <button type="button" class="btn-icon-close" id="btnCloseStudioAccessModal" aria-label="Cerrar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <form id="studioAccessForm" class="mini-modal-body">
+      <p class="studio-access-subtitle">Ingresa la clave compartida del estudio para sincronizar tus expedientes en tiempo real.</p>
+      <div class="settings-card">
+        <div class="field-item">
+          <label for="studio_access_key">Clave de acceso <span class="req">*</span></label>
+          <input
+            type="password"
+            id="studio_access_key"
+            name="studioKey"
+            placeholder="Ingresa la clave del estudio"
+            autocomplete="off"
+            required
+          />
+          <p class="field-error hidden" id="studioAccessError">Clave incorrecta. Verifica con tu equipo.</p>
+        </div>
+      </div>
+      <div class="mini-modal-footer cloud-modal-footer">
+        <button type="button" class="btn-ghost" id="btnUseLocalOnly">Usar en modo local</button>
+        <button type="submit" class="btn-primary" id="btnSubmitStudioAccess">Ingresar</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 8. Modal: Confirmar Eliminar Perfil con PIN -->
+  <div class="backdrop hidden" id="deletePersonaBackdrop" aria-hidden="true"></div>
+  <div class="mini-modal hidden" id="deletePersonaModal" role="dialog" aria-modal="true" aria-labelledby="deletePersonaTitle">
+    <div class="mini-modal-header">
+      <h2 id="deletePersonaTitle">¿Eliminar perfil?</h2>
+      <button type="button" class="btn-icon-close" id="btnCloseDeletePersonaModal" aria-label="Cerrar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <form id="deletePersonaForm" class="mini-modal-body">
+      <p class="clear-modal-text" id="deletePersonaWarning">También se eliminarán sus expedientes asociados.</p>
+      <div class="settings-card delete-pin-card">
+        <div class="field-item">
+          <label for="delete_persona_pin">PIN de seguridad <span class="req">*</span></label>
+          <input
+            type="password"
+            id="delete_persona_pin"
+            name="pin"
+            inputmode="numeric"
+            placeholder="Ingresa el PIN"
+            autocomplete="off"
+            required
+          />
+          <p class="field-error hidden" id="deletePersonaError">Contraseña incorrecta</p>
+        </div>
+      </div>
+      <div class="mini-modal-footer">
+        <button type="button" class="btn-secondary" id="btnCancelDeletePersona">Cancelar</button>
+        <button type="submit" class="btn-danger btn-danger-lg" id="btnConfirmDeletePersona">Eliminar</button>
       </div>
     </form>
   </div>

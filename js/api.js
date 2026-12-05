@@ -1,5 +1,8 @@
 import { detectEspecialidad, generateId } from './utils.js';
 
+export const DEFAULT_WORKER_URL = 'https://expedientes-judiciales-api.savialex.workers.dev';
+export const PUBLIC_APP_URL = 'https://gabrielcarbonel0215-gif.github.io/expedientes-judiciales/';
+
 const STORAGE_KEY = 'expedientes_app_v2';
 const OUTBOX_KEY = 'expedientes_sync_outbox_v1';
 const CLOUD_CONFIG_KEY = 'expedientes_cloud_config_v1';
@@ -88,16 +91,69 @@ function parseEpochMs(value) {
 export function getCloudConfig() {
   try {
     const raw = localStorage.getItem(CLOUD_CONFIG_KEY);
-    if (!raw) return { workerUrl: '', apiKey: '', lastSyncAt: '' };
+    if (!raw) return { workerUrl: DEFAULT_WORKER_URL, apiKey: '', lastSyncAt: '' };
     const parsed = JSON.parse(raw);
+    const savedUrl = String(parsed?.workerUrl || '').trim().replace(/\/+$/, '');
     return {
-      workerUrl: String(parsed?.workerUrl || '').trim().replace(/\/+$/, ''),
+      workerUrl: savedUrl || DEFAULT_WORKER_URL,
       apiKey: String(parsed?.apiKey || '').trim(),
       lastSyncAt: String(parsed?.lastSyncAt || '').trim()
     };
   } catch {
-    return { workerUrl: '', apiKey: '', lastSyncAt: '' };
+    return { workerUrl: DEFAULT_WORKER_URL, apiKey: '', lastSyncAt: '' };
   }
+}
+
+export function buildMagicShareLink(apiKey = getCloudConfig().apiKey) {
+  const cleanKey = String(apiKey || '').trim();
+  if (!cleanKey) return '';
+  return `${PUBLIC_APP_URL}#key=${encodeURIComponent(cleanKey)}`;
+}
+
+/**
+ * Extrae `#key=...` o `?key=...` de la URL actual, limpia la barra de direcciones
+ * inmediatamente con `history.replaceState` y guarda la clave en `localStorage`.
+ */
+export function consumeMagicKeyFromUrl() {
+  if (typeof window === 'undefined') return '';
+
+  const searchParams = new URLSearchParams(window.location.search || '');
+  let magicKey = (searchParams.get('key') || '').trim();
+
+  let nextHash = window.location.hash || '';
+  if (!magicKey && nextHash) {
+    const rawHash = nextHash.startsWith('#') ? nextHash.slice(1) : nextHash;
+    const hashParams = new URLSearchParams(rawHash.startsWith('/') ? '' : rawHash);
+    const fromHash = (hashParams.get('key') || '').trim();
+    if (fromHash) {
+      magicKey = fromHash;
+      hashParams.delete('key');
+      const remainingHash = hashParams.toString();
+      nextHash = remainingHash ? `#${remainingHash}` : '#/';
+    }
+  }
+
+  if (!magicKey) return '';
+
+  if (searchParams.has('key')) {
+    searchParams.delete('key');
+  }
+  const remainingSearch = searchParams.toString();
+  const cleanUrl = `${window.location.pathname}${remainingSearch ? `?${remainingSearch}` : ''}${nextHash || '#/'}`;
+  window.history.replaceState(window.history.state, '', cleanUrl);
+
+  const existingLocal = readLocal();
+  const currentCfg = getCloudConfig();
+  setCloudConfigStorage({
+    workerUrl: currentCfg.workerUrl || DEFAULT_WORKER_URL,
+    apiKey: magicKey,
+    lastSyncAt: ''
+  });
+  if (existingLocal.length > 0) {
+    queueOutboxRecords(existingLocal);
+  }
+  initInitialSyncState();
+  return magicKey;
 }
 
 export function isCloudMode() {
@@ -174,13 +230,13 @@ export function clearCloudConfig() {
 
 export function fetchPersonas() {
   const stored = localStorage.getItem(PERSONAS_KEY);
-  if (!stored) {
+  if (stored === null) {
     localStorage.setItem(PERSONAS_KEY, JSON.stringify(DEFAULT_PERSONAS));
     return [...DEFAULT_PERSONAS];
   }
   try {
     const parsed = JSON.parse(stored);
-    return Array.isArray(parsed) && parsed.length ? parsed : [...DEFAULT_PERSONAS];
+    return Array.isArray(parsed) ? parsed : [...DEFAULT_PERSONAS];
   } catch {
     return [...DEFAULT_PERSONAS];
   }
@@ -201,6 +257,17 @@ export function createPersona({ nombre, rol }) {
   personas.push(newPersona);
   localStorage.setItem(PERSONAS_KEY, JSON.stringify(personas));
   return newPersona;
+}
+
+export async function deletePersona(personaId) {
+  const targetNorm = normalizePersonaId(personaId);
+  const personas = fetchPersonas();
+  const nextPersonas = personas.filter(
+    (p) => p.id !== personaId && normalizePersonaId(p.id) !== targetNorm
+  );
+  localStorage.setItem(PERSONAS_KEY, JSON.stringify(nextPersonas));
+  const remainingExpedientes = await clearExpedientesForPersona(personaId);
+  return { personas: nextPersonas, expedientes: remainingExpedientes };
 }
 
 function resolvePersonaId(rawEncargado, personasList) {
@@ -540,8 +607,8 @@ async function pushPendingChanges(label = 'Guardando...') {
  * Prueba conexión contra el Worker, guarda credenciales en localStorage,
  * sube expedientes locales existentes si los hubiera y descarga estado D1.
  */
-export async function testAndSaveCloudConfig({ workerUrl, apiKey }) {
-  const cleanUrl = String(workerUrl || '').trim().replace(/\/+$/, '');
+export async function testAndSaveCloudConfig({ workerUrl = '', apiKey }) {
+  const cleanUrl = String(workerUrl || DEFAULT_WORKER_URL).trim().replace(/\/+$/, '');
   const cleanKey = String(apiKey || '').trim();
 
   if (!cleanUrl || !/^https?:\/\//i.test(cleanUrl)) {

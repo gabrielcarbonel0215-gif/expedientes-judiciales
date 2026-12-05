@@ -16,7 +16,7 @@ head_sampling_rate = 0.05
 [[d1_databases]]
 binding = "DB"
 database_name = "expedientes-judiciales-db"
-database_id = "REEMPLAZAR_CON_TU_DATABASE_ID"
+database_id = "0b1f0ec4-729b-476d-ba76-57f6a733d687"
 
 # Secretos requeridos (configurar con `wrangler secret put`, NO guardar en este archivo):
 #   npx wrangler secret put API_SECRET

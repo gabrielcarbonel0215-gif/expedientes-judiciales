@@ -9,11 +9,25 @@ export function renderPersonasGrid(personas, allExpedientes) {
       const label = count === 1 ? '1 expediente' : `${count} expedientes`;
 
       return `
-        <button type="button" class="persona-card" data-persona-id="${escapeHtml(p.id)}">
+        <div class="persona-card" role="button" tabindex="0" data-persona-id="${escapeHtml(p.id)}">
+          <button
+            type="button"
+            class="btn-delete-persona"
+            data-action="delete-persona"
+            data-persona-id="${escapeHtml(p.id)}"
+            data-persona-name="${escapeHtml(p.nombre)}"
+            title="Eliminar perfil"
+            aria-label="Eliminar perfil de ${escapeHtml(p.nombre)}"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+          </button>
           <div class="persona-avatar">${escapeHtml(initial)}</div>
           <h3 class="persona-name">${escapeHtml(p.nombre)}</h3>
           <span class="persona-count-pill">${label}</span>
-        </button>
+        </div>
       `;
     })
     .join('');

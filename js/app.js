@@ -1,10 +1,14 @@
 import {
+  DEFAULT_WORKER_URL,
+  buildMagicShareLink,
   bulkImportExpedientes,
   clearCloudConfig,
   clearExpedientesForPersona,
+  consumeMagicKeyFromUrl,
   createExpediente,
   createPersona,
   deleteExpediente,
+  deletePersona,
   fetchPersonas,
   getCachedExpedientes,
   getCloudConfig,
@@ -36,6 +40,9 @@ import {
   readExcelWorkbook
 } from './utils.js';
 
+// PIN de seguridad para eliminar perfiles de encargado desde la pantalla inicial
+const DELETE_PROFILE_PIN = '1234';
+
 const state = {
   personas: [],
   activePersonaId: null,
@@ -47,7 +54,8 @@ const state = {
   editingId: null,
   manualSpecialtyOverride: false,
   pendingWorkbook: null,
-  pendingImportRecords: []
+  pendingImportRecords: [],
+  pendingDeletePersonaId: null
 };
 
 // Views
@@ -143,11 +151,30 @@ const cloudModal = document.getElementById('cloudModal');
 const cloudConfigForm = document.getElementById('cloudConfigForm');
 const cloudConnectionInfo = document.getElementById('cloudConnectionInfo');
 const modalCloudSummary = document.getElementById('modalCloudSummary');
+const btnCopyMagicLink = document.getElementById('btnCopyMagicLink');
 const cloudWorkerUrl = document.getElementById('cloud_worker_url');
 const cloudApiKey = document.getElementById('cloud_api_key');
 const btnToggleApiKey = document.getElementById('btnToggleApiKey');
 const btnDisconnectCloud = document.getElementById('btnDisconnectCloud');
 const btnSaveCloudConfig = document.getElementById('btnSaveCloudConfig');
+
+// Studio Access Modal Controls (sin enlace mágico)
+const studioAccessBackdrop = document.getElementById('studioAccessBackdrop');
+const studioAccessModal = document.getElementById('studioAccessModal');
+const studioAccessForm = document.getElementById('studioAccessForm');
+const studioAccessKey = document.getElementById('studio_access_key');
+const studioAccessError = document.getElementById('studioAccessError');
+const btnSubmitStudioAccess = document.getElementById('btnSubmitStudioAccess');
+
+// Delete Persona Modal Controls
+const deletePersonaBackdrop = document.getElementById('deletePersonaBackdrop');
+const deletePersonaModal = document.getElementById('deletePersonaModal');
+const deletePersonaTitle = document.getElementById('deletePersonaTitle');
+const deletePersonaWarning = document.getElementById('deletePersonaWarning');
+const deletePersonaForm = document.getElementById('deletePersonaForm');
+const deletePersonaPin = document.getElementById('delete_persona_pin');
+const deletePersonaError = document.getElementById('deletePersonaError');
+const btnConfirmDeletePersona = document.getElementById('btnConfirmDeletePersona');
 
 const STATUS_CLASSES = ['is-local', 'is-synced', 'is-syncing', 'is-pending', 'is-error'];
 
@@ -288,26 +315,78 @@ function closeAllModalsSilently() {
   if (!importModal.classList.contains('hidden')) closeImportModal(true);
   if (!clearListModal.classList.contains('hidden')) closeClearModal(true);
   if (!cloudModal.classList.contains('hidden')) closeCloudModal(true);
+  if (!studioAccessModal.classList.contains('hidden')) closeStudioAccessModal(true);
+  if (!deletePersonaModal.classList.contains('hidden')) closeDeletePersonaModal(true);
+}
+
+function triggerInputShake(inputEl) {
+  inputEl.classList.remove('is-shaking');
+  void inputEl.offsetWidth;
+  inputEl.classList.add('is-shaking');
 }
 
 function openCloudModal() {
   const cfg = getCloudConfig();
-  cloudWorkerUrl.value = cfg.workerUrl || '';
+  cloudWorkerUrl.value = cfg.workerUrl || DEFAULT_WORKER_URL;
   cloudApiKey.value = cfg.apiKey || '';
   cloudApiKey.type = 'password';
   btnToggleApiKey.textContent = 'Ver';
-  btnDisconnectCloud.classList.toggle('hidden', !isCloudMode());
+  const configured = isCloudMode();
+  btnDisconnectCloud.classList.toggle('hidden', !configured);
+  btnCopyMagicLink.classList.toggle('hidden', !configured);
 
   cloudBackdrop.classList.remove('hidden');
   cloudModal.classList.remove('hidden');
   pushModalHistory('cloud');
-  cloudWorkerUrl.focus();
+  cloudApiKey.focus();
 }
 
 function closeCloudModal(silent = false) {
   cloudBackdrop.classList.add('hidden');
   cloudModal.classList.add('hidden');
   if (!silent) popModalHistory('cloud');
+}
+
+function openStudioAccessModal() {
+  studioAccessForm.reset();
+  studioAccessError.classList.add('hidden');
+  studioAccessKey.classList.remove('is-shaking');
+  studioAccessBackdrop.classList.remove('hidden');
+  studioAccessModal.classList.remove('hidden');
+  pushModalHistory('studioAccess');
+  setTimeout(() => studioAccessKey.focus(), 20);
+}
+
+function closeStudioAccessModal(silent = false) {
+  studioAccessBackdrop.classList.add('hidden');
+  studioAccessModal.classList.add('hidden');
+  if (!silent) popModalHistory('studioAccess');
+}
+
+function openDeletePersonaModal(personaId, personaName) {
+  state.pendingDeletePersonaId = personaId;
+  const count = state.expedientes.filter((e) => e.encargado === personaId).length;
+  const countLabel = count === 1 ? '1 expediente asociado' : `${count} expedientes asociados`;
+
+  deletePersonaTitle.textContent = `¿Eliminar a ${personaName}?`;
+  deletePersonaWarning.textContent = count > 0
+    ? `También se borrarán sus ${countLabel} de este dispositivo y de la nube.`
+    : 'Este perfil no tiene expedientes registrados.';
+
+  deletePersonaForm.reset();
+  deletePersonaError.classList.add('hidden');
+  deletePersonaPin.classList.remove('is-shaking');
+  deletePersonaBackdrop.classList.remove('hidden');
+  deletePersonaModal.classList.remove('hidden');
+  pushModalHistory('deletePersona');
+  setTimeout(() => deletePersonaPin.focus(), 20);
+}
+
+function closeDeletePersonaModal(silent = false) {
+  state.pendingDeletePersonaId = null;
+  deletePersonaBackdrop.classList.add('hidden');
+  deletePersonaModal.classList.add('hidden');
+  if (!silent) popModalHistory('deletePersona');
 }
 
 function enterWorkspace(personaId, { skipHistory = false } = {}) {
@@ -733,6 +812,9 @@ async function triggerManualSync() {
 }
 
 async function loadData() {
+  // 0. Auto-conexión por Enlace Mágico (#key=... o ?key=...)
+  const magicKey = consumeMagicKeyFromUrl();
+
   // 1. Carga instantánea desde caché localStorage
   state.personas = fetchPersonas();
   state.expedientes = getCachedExpedientes();
@@ -761,9 +843,21 @@ async function loadData() {
     window.history.replaceState({ view: 'welcome' }, '', '#/');
   }
 
-  // 2. Sincronización automática en segundo plano con Cloudflare Worker + D1
-  if (!isCloudMode()) return;
+  // 2. Si no hay clave guardada ni enlace mágico, solicitar clave de acceso del estudio
+  if (!isCloudMode()) {
+    let dismissedLocal = false;
+    try {
+      dismissedLocal = sessionStorage.getItem('expedientes_local_dismissed') === '1';
+    } catch {
+      dismissedLocal = false;
+    }
+    if (!dismissedLocal) {
+      openStudioAccessModal();
+    }
+    return;
+  }
 
+  // 3. Sincronización automática en segundo plano con Cloudflare Worker + D1
   const showInitialBar = state.expedientes.length === 0 && Boolean(state.activePersonaId);
   if (showInitialBar) loadingBar.classList.remove('hidden');
 
@@ -774,7 +868,10 @@ async function loadData() {
     refreshActiveView();
 
     if (res.error && (res.error.status === 401 || res.error.status === 403)) {
-      showToast('API Key inválida: revisa la Configuración de Nube');
+      showToast('Clave inválida: ingresa nuevamente la clave del estudio');
+      openStudioAccessModal();
+    } else if (magicKey && res.synced) {
+      showToast('Conectado automáticamente al estudio');
     }
   } finally {
     if (showInitialBar) loadingBar.classList.add('hidden');
@@ -782,14 +879,30 @@ async function loadData() {
 }
 
 function bindEvents() {
-  // Welcome Screen: Select Persona or Add Persona
+  // Welcome Screen: Select Persona, Delete Persona or Add Persona
   personasGrid.addEventListener('click', (e) => {
+    const deleteBtn = e.target.closest('[data-action="delete-persona"]');
+    if (deleteBtn) {
+      e.stopPropagation();
+      openDeletePersonaModal(deleteBtn.dataset.personaId, deleteBtn.dataset.personaName);
+      return;
+    }
     if (e.target.closest('#btnOpenAddPersona')) {
       openAddPersonaModal();
       return;
     }
     const card = e.target.closest('[data-persona-id]');
     if (card) {
+      enterWorkspace(card.dataset.personaId);
+    }
+  });
+
+  personasGrid.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (e.target.closest('[data-action="delete-persona"]')) return;
+    const card = e.target.closest('.persona-card[data-persona-id]');
+    if (card) {
+      e.preventDefault();
       enterWorkspace(card.dataset.personaId);
     }
   });
@@ -839,6 +952,102 @@ function bindEvents() {
     clearCloudConfig();
     closeCloudModal();
     showToast('Nube desconectada. Usando almacenamiento local');
+  });
+
+  btnCopyMagicLink.addEventListener('click', async () => {
+    const link = buildMagicShareLink();
+    if (!link) {
+      showToast('Primero guarda tu clave de acceso');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(link);
+      showToast('Enlace copiado, compártelo solo con tu equipo');
+    } catch {
+      showToast('No se pudo copiar el enlace al portapapeles');
+    }
+  });
+
+  // Studio Access Modal Flow
+  document.getElementById('btnCloseStudioAccessModal').addEventListener('click', () => closeStudioAccessModal());
+  studioAccessBackdrop.addEventListener('click', () => closeStudioAccessModal());
+  document.getElementById('btnUseLocalOnly').addEventListener('click', () => {
+    try {
+      sessionStorage.setItem('expedientes_local_dismissed', '1');
+    } catch {
+      // Ignorar si sessionStorage no está disponible
+    }
+    closeStudioAccessModal();
+  });
+
+  studioAccessForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const keyVal = studioAccessKey.value.trim();
+    if (!keyVal) return;
+
+    studioAccessError.classList.add('hidden');
+    btnSubmitStudioAccess.disabled = true;
+    btnSubmitStudioAccess.textContent = 'Conectando...';
+    try {
+      const res = await testAndSaveCloudConfig({
+        workerUrl: DEFAULT_WORKER_URL,
+        apiKey: keyVal
+      });
+      state.personas = fetchPersonas();
+      state.expedientes = res.records;
+      refreshActiveView();
+      closeStudioAccessModal();
+      showToast(`Conectado al estudio (${res.records.length} expedientes)`);
+    } catch (err) {
+      console.error(err);
+      studioAccessError.textContent =
+        err?.status === 401 || err?.status === 403
+          ? 'Clave incorrecta. Verifica con tu equipo.'
+          : err?.message || 'No se pudo conectar con la nube';
+      studioAccessError.classList.remove('hidden');
+      triggerInputShake(studioAccessKey);
+      studioAccessKey.focus();
+      studioAccessKey.select();
+    } finally {
+      btnSubmitStudioAccess.disabled = false;
+      btnSubmitStudioAccess.textContent = 'Ingresar';
+    }
+  });
+
+  // Delete Persona Modal Flow (PIN protegido)
+  document.getElementById('btnCloseDeletePersonaModal').addEventListener('click', () => closeDeletePersonaModal());
+  document.getElementById('btnCancelDeletePersona').addEventListener('click', () => closeDeletePersonaModal());
+  deletePersonaBackdrop.addEventListener('click', () => closeDeletePersonaModal());
+
+  deletePersonaForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!state.pendingDeletePersonaId) return;
+
+    const pin = deletePersonaPin.value.trim();
+    if (pin !== DELETE_PROFILE_PIN) {
+      deletePersonaError.classList.remove('hidden');
+      triggerInputShake(deletePersonaPin);
+      deletePersonaPin.focus();
+      deletePersonaPin.select();
+      return;
+    }
+
+    btnConfirmDeletePersona.disabled = true;
+    btnConfirmDeletePersona.textContent = 'Eliminando...';
+    try {
+      const result = await deletePersona(state.pendingDeletePersonaId);
+      state.personas = result.personas;
+      state.expedientes = result.expedientes;
+      renderPersonasGrid(state.personas, state.expedientes);
+      closeDeletePersonaModal();
+      showToast('Perfil y expedientes eliminados');
+    } catch (err) {
+      console.error(err);
+      showToast('Error al eliminar perfil');
+    } finally {
+      btnConfirmDeletePersona.disabled = false;
+      btnConfirmDeletePersona.textContent = 'Eliminar';
+    }
   });
 
   cloudConfigForm.addEventListener('submit', async (e) => {
@@ -1158,6 +1367,8 @@ function bindEvents() {
       if (!importModal.classList.contains('hidden')) closeImportModal();
       if (!clearListModal.classList.contains('hidden')) closeClearModal();
       if (!cloudModal.classList.contains('hidden')) closeCloudModal();
+      if (!studioAccessModal.classList.contains('hidden')) closeStudioAccessModal();
+      if (!deletePersonaModal.classList.contains('hidden')) closeDeletePersonaModal();
     }
   });
 

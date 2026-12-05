@@ -17,7 +17,7 @@
  */
 
 const CONFIG = {
-  WORKER_URL: 'https://REEMPLAZAR-CON-TU-WORKER.workers.dev',
+  WORKER_URL: 'https://expedientes-judiciales-api.savialex.workers.dev',
   API_SECRET: 'REEMPLAZAR_CON_TU_API_SECRET',
   SHEET_NAME: 'Expedientes',
   DEFAULT_ENCARGADO: 'gabriel'

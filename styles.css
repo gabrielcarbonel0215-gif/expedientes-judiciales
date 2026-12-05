@@ -129,6 +129,8 @@ button {
 }
 
 .persona-card {
+  position: relative;
+  cursor: pointer;
   width: 208px;
   padding: 32px 24px;
   border-radius: 20px;
@@ -148,6 +150,26 @@ button {
   transform: translateY(-2px);
   box-shadow: 0 10px 28px -4px rgba(17, 24, 39, 0.1);
   border-color: #9CA3AF;
+}
+
+.btn-delete-persona {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #C7C7CC;
+  background: transparent;
+  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.btn-delete-persona:hover {
+  color: #FF3B30;
+  background: rgba(255, 59, 48, 0.12);
 }
 
 .persona-avatar {
@@ -1490,6 +1512,57 @@ button {
   align-items: center;
   gap: 10px;
   margin-left: auto;
+}
+
+.btn-share-magic {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.cloud-advanced {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.cloud-advanced summary {
+  cursor: pointer;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  user-select: none;
+}
+
+.cloud-advanced-field {
+  margin-top: 10px;
+}
+
+.studio-access-subtitle {
+  margin: 0 0 12px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.delete-pin-card {
+  margin-top: 12px;
+}
+
+.field-error {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #FF3B30;
+}
+
+@keyframes inputShake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+
+.is-shaking {
+  animation: inputShake 0.34s ease;
+  border-color: #FF3B30 !important;
 }
 
 .btn-primary:disabled {
