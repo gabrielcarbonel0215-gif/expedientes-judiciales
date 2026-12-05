@@ -1,0 +1,163 @@
+import { buildWhatsAppUrl, escapeHtml } from './utils.js';
+
+function renderPhoneActions(phone) {
+  if (!phone) return '';
+  const safePhone = escapeHtml(phone);
+  const waUrl = buildWhatsAppUrl(phone);
+
+  return `
+    <div class="phone-actions">
+      <button type="button" class="phone-chip" data-action="copy-phone" data-phone="${safePhone}" title="Copiar teléfono">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+        </svg>
+        <span>${safePhone}</span>
+      </button>
+      <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer" class="phone-chip phone-chip-wa" data-action="whatsapp" title="Abrir WhatsApp">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+        </svg>
+        <span>WA</span>
+      </a>
+    </div>
+  `;
+}
+
+function renderFechaRevision(fecha) {
+  if (!fecha) {
+    return '<span class="date-pill-empty">—</span>';
+  }
+  return `<span class="date-pill">${escapeHtml(fecha)}</span>`;
+}
+
+function renderPendienteBadge(item) {
+  const cls = item.pendiente ? 'is-active' : 'is-inactive';
+  const label = item.pendiente ? 'Pendiente' : 'Al día';
+  return `
+    <button type="button" class="badge-pendiente ${cls}" data-action="toggle-pendiente" data-id="${escapeHtml(item.id)}" title="Clic para cambiar estado Pendiente">
+      ${label}
+    </button>
+  `;
+}
+
+function renderRevisadoSwitch(item) {
+  const checked = item.revisado ? 'checked' : '';
+  return `
+    <label class="ios-switch" data-action="switch-wrapper" title="Marcar como revisado">
+      <input type="checkbox" data-action="toggle-revisado" data-id="${escapeHtml(item.id)}" ${checked} />
+      <span class="ios-slider"></span>
+    </label>
+  `;
+}
+
+export function renderKpis(allItems) {
+  const total = allItems.length;
+  const pendientes = allItems.filter((i) => i.pendiente).length;
+  const revisados = allItems.filter((i) => i.revisado).length;
+  const sinRevisar = total - revisados;
+
+  document.getElementById('kpiTotal').textContent = total;
+  document.getElementById('kpiPendientes').textContent = pendientes;
+  document.getElementById('kpiRevisados').textContent = revisados;
+  document.getElementById('kpiSinRevisar').textContent = sinRevisar;
+}
+
+export function renderExpedientes(items) {
+  const tableBody = document.getElementById('tableBody');
+  const mobileCards = document.getElementById('mobileCards');
+  const emptyState = document.getElementById('emptyState');
+
+  if (!items.length) {
+    tableBody.innerHTML = '';
+    mobileCards.innerHTML = '';
+    emptyState.classList.remove('hidden');
+    return;
+  }
+
+  emptyState.classList.add('hidden');
+
+  tableBody.innerHTML = items
+    .map((item) => {
+      const id = escapeHtml(item.id);
+      return `
+        <tr data-id="${id}">
+          <td>
+            <div class="cell-primary">${escapeHtml(item.expediente)}</div>
+            ${item.materia ? `<span class="materia-tag">${escapeHtml(item.materia)}</span>` : ''}
+          </td>
+          <td>
+            <div class="cell-primary">${escapeHtml(item.juzgado_sala || '—')}</div>
+            <div class="cell-secondary">${escapeHtml(item.especialista_legal || 'Sin especialista')}</div>
+          </td>
+          <td>
+            <div class="partes-stack">
+              <div class="parte-line">
+                <span class="parte-role">Dte:</span>
+                <span>${escapeHtml(item.demandante || '—')}</span>
+              </div>
+              <div class="parte-line">
+                <span class="parte-role">Ddo:</span>
+                <span class="cell-secondary">${escapeHtml(item.demandado || '—')}</span>
+              </div>
+              ${renderPhoneActions(item.telefono_demandante)}
+            </div>
+          </td>
+          <td>
+            <div class="cell-primary">${escapeHtml(item.ultima_resolucion || '—')}</div>
+            <div class="cell-secondary">${escapeHtml(item.fecha_ultima || '')}</div>
+          </td>
+          <td>${renderFechaRevision(item.fecha_revision)}</td>
+          <td>${renderPendienteBadge(item)}</td>
+          <td>${renderRevisadoSwitch(item)}</td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  mobileCards.innerHTML = items
+    .map((item) => {
+      const id = escapeHtml(item.id);
+      return `
+        <article class="mobile-card" data-id="${id}">
+          <div class="mobile-card-top">
+            <div>
+              <div class="cell-primary">${escapeHtml(item.expediente)}</div>
+              ${item.materia ? `<span class="materia-tag">${escapeHtml(item.materia)}</span>` : ''}
+            </div>
+            ${renderFechaRevision(item.fecha_revision)}
+          </div>
+
+          <div class="mobile-card-meta">
+            <div><strong>Juzgado:</strong> ${escapeHtml(item.juzgado_sala || '—')}</div>
+            <div><strong>Demandante:</strong> ${escapeHtml(item.demandante || '—')}</div>
+            <div><strong>Demandado:</strong> ${escapeHtml(item.demandado || '—')}</div>
+            ${item.ultima_resolucion ? `<div><strong>Última Res.:</strong> ${escapeHtml(item.ultima_resolucion)} ${item.fecha_ultima ? `(${escapeHtml(item.fecha_ultima)})` : ''}</div>` : ''}
+            ${renderPhoneActions(item.telefono_demandante)}
+          </div>
+
+          <div class="mobile-card-footer">
+            <div>${renderPendienteBadge(item)}</div>
+            <div class="mobile-card-toggles">
+              <span class="cell-secondary">Revisado</span>
+              ${renderRevisadoSwitch(item)}
+            </div>
+          </div>
+        </article>
+      `;
+    })
+    .join('');
+}
+
+let toastTimer = null;
+
+export function showToast(message) {
+  const toast = document.getElementById('toast');
+  toast.textContent = message;
+  toast.classList.remove('hidden');
+
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.classList.add('hidden');
+  }, 2600);
+}
