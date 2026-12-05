@@ -11,14 +11,14 @@ import {
   subscribeSyncStatus,
   syncWithCloud,
   updateExpediente
-} from './api.js?v=20261205-6';
+} from './api.js?v=20261205-7';
 import {
   renderExpedientes,
   renderKpis,
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261205-6';
+} from './ui.js?v=20261205-7';
 import {
   buildWhatsAppUrl,
   detectEspecialidad,
@@ -29,9 +29,10 @@ import {
   getCompletenessScore,
   getEspecialidadMeta,
   getTodayFormatted,
+  isAvitrasaItem,
   parseWorkbookSheets,
   readExcelWorkbook
-} from './utils.js?v=20261205-6';
+} from './utils.js?v=20261205-7';
 
 // PIN de seguridad para eliminar perfiles de encargado desde la pantalla inicial
 const DELETE_PROFILE_PIN = '1234';
@@ -185,6 +186,7 @@ function getSpecialtyExpedientes() {
   }
   const activeItems = personaItems.filter((item) => !item.archivado);
   if (state.especialidad === 'Todas') return activeItems;
+  if (state.especialidad === 'AVITRASA') return activeItems.filter(isAvitrasaItem);
   return activeItems.filter((item) => item.especialidad === state.especialidad);
 }
 

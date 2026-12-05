@@ -13,8 +13,23 @@ export const ESPECIALIDADES = [
   { name: 'Otros', color: '#8E8E93', bg: 'rgba(142, 142, 147, 0.14)' }
 ];
 
+const EXTRA_ESPECIALIDADES = [
+  { name: 'AVITRASA', color: '#0D9488', bg: 'rgba(13, 148, 136, 0.12)' }
+];
+
 export function getEspecialidadMeta(name) {
-  return ESPECIALIDADES.find((e) => e.name === name) || ESPECIALIDADES[ESPECIALIDADES.length - 1];
+  return (
+    ESPECIALIDADES.find((e) => e.name === name) ||
+    EXTRA_ESPECIALIDADES.find((e) => e.name === name) ||
+    ESPECIALIDADES[ESPECIALIDADES.length - 1]
+  );
+}
+
+export function isAvitrasaItem(item) {
+  if (!item || item.archivado) return false;
+  return [item.especialidad, item.grupo, item.demandante, item.demandado].some((val) =>
+    String(val || '').toUpperCase().includes('AVITRASA')
+  );
 }
 
 function stripAccentsUpper(text) {

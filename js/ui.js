@@ -1,4 +1,4 @@
-import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getEspecialidadMeta } from './utils.js?v=20261205-6';
+import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getEspecialidadMeta, isAvitrasaItem } from './utils.js?v=20261205-7';
 
 export function renderPersonasGrid(personas, allExpedientes) {
   const grid = document.getElementById('personasGrid');
@@ -87,6 +87,19 @@ export function renderSidebar(personaExpedientes, activeEspecialidad) {
     })
     .join('');
 
+  const avitrasaCount = activeItems.filter(isAvitrasaItem).length;
+
+  const avitrasaHtml = `
+    <div class="sidebar-divider" role="separator"></div>
+    <button type="button" class="sidebar-item ${activeEspecialidad === 'AVITRASA' ? 'active' : ''}" data-especialidad="AVITRASA">
+      <span class="sidebar-item-left">
+        <span class="sidebar-dot" style="background: #0D9488;"></span>
+        <span class="sidebar-label">AVITRASA</span>
+      </span>
+      <span class="sidebar-pill">${avitrasaCount}</span>
+    </button>
+  `;
+
   const archiveHtml = `
     <div class="sidebar-divider" role="separator"></div>
     <button type="button" class="sidebar-item sidebar-item-archive ${activeEspecialidad === 'Archivados' ? 'active' : ''}" data-especialidad="Archivados">
@@ -104,7 +117,7 @@ export function renderSidebar(personaExpedientes, activeEspecialidad) {
     </button>
   `;
 
-  nav.innerHTML = allItemHtml + espItemsHtml + archiveHtml;
+  nav.innerHTML = allItemHtml + espItemsHtml + avitrasaHtml + archiveHtml;
 }
 
 function renderPhoneActions(phone) {
