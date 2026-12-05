@@ -1,4 +1,4 @@
-import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getEspecialidadMeta, matchesGrupoSection } from './utils.js?v=20261205-12';
+import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getEspecialidadMeta, matchesGrupoSection } from './utils.js?v=20261205-13';
 
 export function renderPersonasGrid(personas, allExpedientes) {
   const grid = document.getElementById('personasGrid');
@@ -175,21 +175,26 @@ function renderFechaRevision(fecha) {
   return `<span class="date-pill">${escapeHtml(fecha)}</span>`;
 }
 
-function renderPendienteBadge(item) {
+function renderPendienteBadge(item, isReadOnly = false) {
   const cls = item.pendiente ? 'is-active' : 'is-inactive';
   const label = item.pendiente ? 'Pendiente' : 'Al día';
+  const disabledAttr = isReadOnly ? 'disabled aria-disabled="true"' : '';
+  const titleText = isReadOnly ? 'Modo Lectura' : 'Clic para cambiar estado Pendiente';
   return `
-    <button type="button" class="badge-pendiente ${cls}" data-action="toggle-pendiente" data-id="${escapeHtml(item.id)}" title="Clic para cambiar estado Pendiente">
+    <button type="button" class="badge-pendiente ${cls}" data-action="toggle-pendiente" data-id="${escapeHtml(item.id)}" title="${titleText}" ${disabledAttr}>
       ${label}
     </button>
   `;
 }
 
-function renderRevisadoSwitch(item) {
+function renderRevisadoSwitch(item, isReadOnly = false) {
   const checked = item.revisado ? 'checked' : '';
+  const disabledAttr = isReadOnly ? 'disabled' : '';
+  const lockedCls = isReadOnly ? 'is-locked' : '';
+  const titleText = isReadOnly ? 'Modo Lectura' : 'Marcar como revisado';
   return `
-    <label class="ios-switch" data-action="switch-wrapper" title="Marcar como revisado">
-      <input type="checkbox" data-action="toggle-revisado" data-id="${escapeHtml(item.id)}" ${checked} />
+    <label class="ios-switch ${lockedCls}" data-action="switch-wrapper" title="${titleText}">
+      <input type="checkbox" data-action="toggle-revisado" data-id="${escapeHtml(item.id)}" ${checked} ${disabledAttr} />
       <span class="ios-slider"></span>
     </label>
   `;
@@ -229,7 +234,10 @@ function renderUnarchiveButton(item) {
   `;
 }
 
-export function renderExpedientes(items, { hasAnyInPersona = true, isArchiveView = false } = {}) {
+export function renderExpedientes(
+  items,
+  { hasAnyInPersona = true, isArchiveView = false, isReadOnly = true } = {}
+) {
   const tableBody = document.getElementById('tableBody');
   const mobileCards = document.getElementById('mobileCards');
   const emptyState = document.getElementById('emptyState');
@@ -307,10 +315,10 @@ export function renderExpedientes(items, { hasAnyInPersona = true, isArchiveView
                   ? renderUnarchiveButton(item)
                   : `
                     <div class="estado-meta">
-                      ${renderPendienteBadge(item)}
+                      ${renderPendienteBadge(item, isReadOnly)}
                       <span class="rev-date-text">${revLabel}</span>
                     </div>
-                    ${renderRevisadoSwitch(item)}
+                    ${renderRevisadoSwitch(item, isReadOnly)}
                   `
               }
             </div>
@@ -353,10 +361,10 @@ export function renderExpedientes(items, { hasAnyInPersona = true, isArchiveView
               item.archivado
                 ? `<div>${renderUnarchiveButton(item)}</div>`
                 : `
-                  <div>${renderPendienteBadge(item)}</div>
+                  <div>${renderPendienteBadge(item, isReadOnly)}</div>
                   <div class="mobile-card-toggles">
                     <span class="cell-secondary">Revisado</span>
-                    ${renderRevisadoSwitch(item)}
+                    ${renderRevisadoSwitch(item, isReadOnly)}
                   </div>
                 `
             }

@@ -7,7 +7,7 @@
   <meta name="description" content="Aplicación minimalista estilo Apple para la gestión y seguimiento de expedientes judiciales." />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&family=Instrument+Sans:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261205-12" />
+  <link rel="stylesheet" href="styles.css?v=20261205-13" />
 </head>
 <body>
   <!-- 1. Pantalla de Inicio: Selector de Personas -->
@@ -124,21 +124,9 @@
             <span>Importar Excel</span>
           </button>
 
-          <div class="export-group" role="group" aria-label="Exportar respaldo">
-            <button type="button" class="btn-ghost" id="btnExportXlsx" title="Exportar a Excel (.xlsx)">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="7 10 12 15 17 10"></polyline>
-                <line x1="12" y1="15" x2="12" y2="3"></line>
-              </svg>
-              <span>Excel</span>
-            </button>
-            <button type="button" class="btn-ghost" id="btnExportCsv" title="Exportar a CSV">
-              <span>CSV</span>
-            </button>
-            <button type="button" class="btn-ghost" id="btnExportJson" title="Exportar respaldo JSON">
-              <span>JSON</span>
-            </button>
+          <div class="mode-segmented" id="modeSegmented" role="tablist" aria-label="Modo de visualización">
+            <button type="button" class="mode-btn active" id="btnModeRead" data-mode="read" role="tab" aria-selected="true">Lectura</button>
+            <button type="button" class="mode-btn" id="btnModeEdit" data-mode="edit" role="tab" aria-selected="false">Editor</button>
           </div>
 
           <button type="button" class="btn-ghost btn-clear-list" id="btnClearList" title="Vaciar lista local">
@@ -670,6 +658,42 @@
     </form>
   </div>
 
-  <script type="module" src="js/app.js?v=20261205-12"></script>
+  <!-- 8. Modal: Desbloquear Modo Editor con PIN por Perfil -->
+  <div class="backdrop hidden" id="editorPinBackdrop" aria-hidden="true"></div>
+  <div class="mini-modal hidden" id="editorPinModal" role="dialog" aria-modal="true" aria-labelledby="editorPinTitle">
+    <div class="mini-modal-header">
+      <h2 id="editorPinTitle">Modo Editor</h2>
+      <button type="button" class="btn-icon-close" id="btnCloseEditorPinModal" aria-label="Cerrar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <form id="editorPinForm" class="mini-modal-body">
+      <p class="clear-modal-text" id="editorPinSubtitle">Ingresa la contraseña de este perfil para habilitar la edición.</p>
+      <div class="settings-card delete-pin-card">
+        <div class="field-item">
+          <label for="editor_pin_input">Contraseña <span class="req">*</span></label>
+          <input
+            type="password"
+            id="editor_pin_input"
+            name="pin"
+            inputmode="numeric"
+            placeholder="Ingresa tu PIN"
+            autocomplete="off"
+            required
+          />
+          <p class="field-error hidden" id="editorPinError">Contraseña incorrecta</p>
+        </div>
+      </div>
+      <div class="mini-modal-footer">
+        <button type="button" class="btn-secondary" id="btnCancelEditorPin">Cancelar</button>
+        <button type="submit" class="btn-primary" id="btnConfirmEditorPin">Desbloquear</button>
+      </div>
+    </form>
+  </div>
+
+  <script type="module" src="js/app.js?v=20261205-13"></script>
 </body>
 </html>

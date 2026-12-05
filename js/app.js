@@ -13,20 +13,17 @@ import {
   subscribeSyncStatus,
   syncWithCloud,
   updateExpediente
-} from './api.js?v=20261205-12';
+} from './api.js?v=20261205-13';
 import {
   renderExpedientes,
   renderKpis,
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261205-12';
+} from './ui.js?v=20261205-13';
 import {
   buildWhatsAppUrl,
   detectEspecialidad,
-  exportAsCsv,
-  exportAsJson,
-  exportAsXlsx,
   formatDateInputMask,
   getCompletenessScore,
   getEspecialidadMeta,
@@ -34,10 +31,20 @@ import {
   matchesGrupoSection,
   parseWorkbookSheets,
   readExcelWorkbook
-} from './utils.js?v=20261205-12';
+} from './utils.js?v=20261205-13';
 
 // PIN de seguridad para eliminar perfiles de encargado desde la pantalla inicial
 const DELETE_PROFILE_PIN = '1234';
+
+// Contraseñas de Modo Editor por perfil (insensible a mayúsculas; personalizable)
+const DEFAULT_EDITOR_PIN = '1234';
+const EDITOR_PINS_BY_PERSONA = {
+  adriana: '1432',
+  gabriel: '1234',
+  natalia: '1234'
+};
+
+const EDITOR_SESSION_KEY = 'expedientes_editor_unlocked_v1';
 const AUTO_SYNC_INTERVAL_MS = 20000;
 const FOCUS_SYNC_THROTTLE_MS = 2000;
 
@@ -45,6 +52,7 @@ const state = {
   personas: [],
   grupos: [],
   activePersonaId: null,
+  editorMode: false,
   expedientes: [],
   especialidad: 'Todas',
   activeGrupo: null,
@@ -162,6 +170,68 @@ const addGrupoModal = document.getElementById('addGrupoModal');
 const addGrupoForm = document.getElementById('addGrupoForm');
 const grupoNombreInput = document.getElementById('grupo_nombre');
 
+// Editor Mode & PIN Modal Controls
+const btnModeRead = document.getElementById('btnModeRead');
+const btnModeEdit = document.getElementById('btnModeEdit');
+const btnCancelModal = document.getElementById('btnCancelModal');
+const btnFechaHoy = document.getElementById('btnFechaHoy');
+const editorPinBackdrop = document.getElementById('editorPinBackdrop');
+const editorPinModal = document.getElementById('editorPinModal');
+const editorPinTitle = document.getElementById('editorPinTitle');
+const editorPinSubtitle = document.getElementById('editorPinSubtitle');
+const editorPinForm = document.getElementById('editorPinForm');
+const editorPinInput = document.getElementById('editor_pin_input');
+const editorPinError = document.getElementById('editorPinError');
+
+function getEditorPinForPersona(persona) {
+  const keys = [
+    String(persona?.id || '').trim().toLowerCase(),
+    String(persona?.nombre || '').trim().toLowerCase()
+  ].filter(Boolean);
+  for (const key of keys) {
+    if (Object.prototype.hasOwnProperty.call(EDITOR_PINS_BY_PERSONA, key)) {
+      return EDITOR_PINS_BY_PERSONA[key];
+    }
+  }
+  return DEFAULT_EDITOR_PIN;
+}
+
+function isEditorUnlockedInSession(personaId) {
+  if (!personaId) return false;
+  try {
+    return sessionStorage.getItem(EDITOR_SESSION_KEY) === String(personaId).toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
+function setEditorUnlockedInSession(personaId) {
+  try {
+    if (personaId) {
+      sessionStorage.setItem(EDITOR_SESSION_KEY, String(personaId).toLowerCase());
+    }
+  } catch {
+    // Ignorar si sessionStorage no está disponible
+  }
+}
+
+function clearEditorUnlockedSession() {
+  try {
+    sessionStorage.removeItem(EDITOR_SESSION_KEY);
+  } catch {
+    // Ignorar
+  }
+}
+
+function applyModeUiState() {
+  const isReadOnly = !state.editorMode;
+  appShell.classList.toggle('is-read-mode', isReadOnly);
+  btnModeRead.classList.toggle('active', isReadOnly);
+  btnModeRead.setAttribute('aria-selected', String(isReadOnly));
+  btnModeEdit.classList.toggle('active', !isReadOnly);
+  btnModeEdit.setAttribute('aria-selected', String(!isReadOnly));
+}
+
 const STATUS_CLASSES = ['is-synced', 'is-syncing', 'is-pending', 'is-error'];
 
 function applyStatusClasses(el, mode) {
@@ -257,6 +327,7 @@ function refreshWorkspace() {
       : `Gestionando procesos de ${persona.nombre}`
     : '';
 
+  applyModeUiState();
   renderSidebar(personaItems, state.especialidad, {
     grupos: state.grupos,
     activeGrupo: state.activeGrupo
@@ -264,7 +335,8 @@ function refreshWorkspace() {
   renderKpis(isArchiveView ? activePersonaItems : specialtyItems);
   renderExpedientes(getFilteredExpedientes(), {
     hasAnyInPersona: activePersonaItems.length > 0,
-    isArchiveView
+    isArchiveView,
+    isReadOnly: !state.editorMode
   });
 }
 
@@ -298,7 +370,8 @@ function isAnyModalOpen() {
     importModal,
     clearListModal,
     deletePersonaModal,
-    addGrupoModal
+    addGrupoModal,
+    editorPinModal
   ].some((modal) => modal && !modal.classList.contains('hidden'));
 }
 
@@ -309,6 +382,7 @@ function closeAllModalsSilently() {
   if (!clearListModal.classList.contains('hidden')) closeClearModal(true);
   if (!deletePersonaModal.classList.contains('hidden')) closeDeletePersonaModal(true);
   if (!addGrupoModal.classList.contains('hidden')) closeAddGrupoModal(true);
+  if (!editorPinModal.classList.contains('hidden')) closeEditorPinModal(true);
 }
 
 function triggerInputShake(inputEl) {
@@ -348,6 +422,12 @@ function enterWorkspace(personaId, { skipHistory = false } = {}) {
   if (!persona) return;
 
   state.activePersonaId = persona.id;
+  if (skipHistory) {
+    state.editorMode = isEditorUnlockedInSession(persona.id);
+  } else {
+    clearEditorUnlockedSession();
+    state.editorMode = false;
+  }
   state.especialidad = 'Todas';
   state.activeGrupo = null;
   state.filter = 'todos';
@@ -386,6 +466,8 @@ function returnToWelcome({ skipHistory = false } = {}) {
   }
 
   state.activePersonaId = null;
+  state.editorMode = false;
+  clearEditorUnlockedSession();
   appShell.classList.add('hidden');
   renderPersonasGrid(state.personas, state.expedientes);
   welcomeScreen.classList.remove('hidden');
@@ -432,6 +514,43 @@ function closeAddGrupoModal(silent = false) {
   grupoBackdrop.classList.add('hidden');
   addGrupoModal.classList.add('hidden');
   if (!silent) popModalHistory('addGrupo');
+}
+
+function openEditorPinModal() {
+  const persona = state.personas.find((p) => p.id === state.activePersonaId);
+  editorPinTitle.textContent = persona ? `Modo Editor · ${persona.nombre}` : 'Modo Editor';
+  editorPinSubtitle.textContent = persona
+    ? `Ingresa la contraseña de ${persona.nombre} para habilitar la edición.`
+    : 'Ingresa tu contraseña para habilitar la edición.';
+  editorPinForm.reset();
+  editorPinError.classList.add('hidden');
+  editorPinInput.classList.remove('is-shaking');
+  editorPinBackdrop.classList.remove('hidden');
+  editorPinModal.classList.remove('hidden');
+  pushModalHistory('editorPin');
+  setTimeout(() => editorPinInput.focus(), 20);
+}
+
+function closeEditorPinModal(silent = false) {
+  editorPinBackdrop.classList.add('hidden');
+  editorPinModal.classList.add('hidden');
+  if (!silent) popModalHistory('editorPin');
+}
+
+function setExpedienteModalReadOnly(isReadOnly) {
+  expedienteModal.classList.toggle('is-read-mode', isReadOnly);
+  expedienteForm.querySelectorAll('input, textarea').forEach((el) => {
+    if (el.type === 'checkbox' || el.type === 'radio') {
+      el.disabled = isReadOnly;
+    } else {
+      el.readOnly = isReadOnly;
+    }
+  });
+  expedienteForm.querySelectorAll('select').forEach((el) => {
+    el.disabled = isReadOnly;
+  });
+  btnFechaHoy.disabled = isReadOnly;
+  btnCancelModal.textContent = isReadOnly ? 'Cerrar' : 'Cancelar';
 }
 
 function renderGrupoSelectOptions(selectedValue = '') {
@@ -487,9 +606,11 @@ function getPatrocinadoSelection() {
 }
 
 function openCreateModal() {
+  if (!state.editorMode) return;
   state.editingId = null;
   state.manualSpecialtyOverride = false;
   expedienteForm.reset();
+  setExpedienteModalReadOnly(false);
   fieldId.value = '';
   setPatrocinadoSelection('');
   fieldArchivado.checked = false;
@@ -547,6 +668,13 @@ function openEditModal(id) {
   fieldRevisado.checked = Boolean(item.revisado);
   fieldPendiente.checked = Boolean(item.pendiente);
   fieldArchivado.checked = Boolean(item.archivado);
+
+  const isReadOnly = !state.editorMode;
+  setExpedienteModalReadOnly(isReadOnly);
+  if (isReadOnly) {
+    modalSubtitle.textContent = 'Solo lectura · Cambia a Editor para modificar';
+    modalDeleteZone.classList.add('hidden');
+  }
 
   updateModalPhoneActions(item.telefono_demandante);
 
@@ -677,6 +805,7 @@ function applySyncFeedback(res, successMessage) {
 
 // Inline Table/Card Actions
 async function handleToggleRevisado(id, checked) {
+  if (!state.editorMode) return;
   const idx = state.expedientes.findIndex((exp) => exp.id === id);
   if (idx === -1) return;
 
@@ -706,6 +835,7 @@ async function handleToggleRevisado(id, checked) {
 }
 
 async function handleTogglePendiente(id) {
+  if (!state.editorMode) return;
   const idx = state.expedientes.findIndex((exp) => exp.id === id);
   if (idx === -1) return;
 
@@ -744,6 +874,7 @@ async function copyPhoneToClipboard(phone) {
 }
 
 async function handleUnarchiveExpediente(id) {
+  if (!state.editorMode) return;
   const idx = state.expedientes.findIndex((exp) => exp.id === id);
   if (idx === -1) return;
 
@@ -960,10 +1091,48 @@ function bindEvents() {
     showToast(`Encargado "${created.nombre}" agregado`);
   });
 
-  // Switch Persona / Top-left Brand Back Button
+  // Switch Persona / Top-left Brand Back Button & Mode Selector
   document.getElementById('btnSwitchPersona').addEventListener('click', () => returnToWelcome());
   document.getElementById('btnBrandBack').addEventListener('click', () => returnToWelcome());
   document.getElementById('btnBrandTitleBack').addEventListener('click', () => returnToWelcome());
+
+  btnModeRead.addEventListener('click', () => {
+    if (!state.editorMode) return;
+    state.editorMode = false;
+    clearEditorUnlockedSession();
+    refreshWorkspace();
+    showToast('Modo Lectura activado');
+  });
+
+  btnModeEdit.addEventListener('click', () => {
+    if (state.editorMode) return;
+    openEditorPinModal();
+  });
+
+  document.getElementById('btnCloseEditorPinModal').addEventListener('click', () => closeEditorPinModal());
+  document.getElementById('btnCancelEditorPin').addEventListener('click', () => closeEditorPinModal());
+  editorPinBackdrop.addEventListener('click', () => closeEditorPinModal());
+
+  editorPinForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const persona = state.personas.find((p) => p.id === state.activePersonaId);
+    const expectedPin = getEditorPinForPersona(persona);
+    const enteredPin = editorPinInput.value.trim();
+
+    if (enteredPin !== expectedPin) {
+      editorPinError.classList.remove('hidden');
+      triggerInputShake(editorPinInput);
+      editorPinInput.focus();
+      editorPinInput.select();
+      return;
+    }
+
+    state.editorMode = true;
+    setEditorUnlockedInSession(state.activePersonaId);
+    closeEditorPinModal();
+    refreshWorkspace();
+    showToast('Modo Editor activado');
+  });
 
   // Delete Persona Modal Flow (PIN protegido)
   document.getElementById('btnCloseDeletePersonaModal').addEventListener('click', () => closeDeletePersonaModal());
@@ -1033,6 +1202,7 @@ function bindEvents() {
 
   addGrupoForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (!state.editorMode) return;
     const nombre = grupoNombreInput.value.trim();
     if (!nombre) return;
 
@@ -1138,6 +1308,7 @@ function bindEvents() {
   // Save Create / Edit
   expedienteForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (!state.editorMode) return;
     const payload = {
       id: fieldId.value || undefined,
       encargado: state.activePersonaId || 'gabriel',
@@ -1191,7 +1362,7 @@ function bindEvents() {
   btnCancelDelete.addEventListener('click', resetDeleteConfirmation);
 
   btnConfirmDelete.addEventListener('click', async () => {
-    if (!state.editingId) return;
+    if (!state.editorMode || !state.editingId) return;
     const idToDelete = state.editingId;
     try {
       const res = await deleteExpediente(idToDelete);
@@ -1203,22 +1374,6 @@ function bindEvents() {
       console.error(err);
       showToast('Error al eliminar expediente');
     }
-  });
-
-  // Exports (exporta los expedientes del encargado activo)
-  document.getElementById('btnExportXlsx').addEventListener('click', () => {
-    exportAsXlsx(getPersonaExpedientes());
-    showToast('Archivo Excel (.xlsx) descargado');
-  });
-
-  document.getElementById('btnExportJson').addEventListener('click', () => {
-    exportAsJson(getPersonaExpedientes());
-    showToast('Respaldo JSON descargado');
-  });
-
-  document.getElementById('btnExportCsv').addEventListener('click', () => {
-    exportAsCsv(getPersonaExpedientes());
-    showToast('Archivo CSV descargado');
   });
 
   // Import Excel Triggers
@@ -1335,6 +1490,7 @@ function bindEvents() {
       if (!clearListModal.classList.contains('hidden')) closeClearModal();
       if (!deletePersonaModal.classList.contains('hidden')) closeDeletePersonaModal();
       if (!addGrupoModal.classList.contains('hidden')) closeAddGrupoModal();
+      if (!editorPinModal.classList.contains('hidden')) closeEditorPinModal();
     }
   });
 

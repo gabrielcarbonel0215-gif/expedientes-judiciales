@@ -554,13 +554,72 @@ button {
   justify-content: center;
 }
 
-.export-group {
-  display: flex;
+.mode-segmented {
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
-  background: rgba(142, 142, 147, 0.08);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
   padding: 3px;
-  border-radius: var(--radius-sm);
+  border-radius: 9999px;
+  gap: 2px;
+}
+
+.mode-btn {
+  padding: 5px 13px;
+  border-radius: 9999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mode-btn:hover {
+  color: var(--text-primary);
+}
+
+.mode-btn.active {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.mode-btn.active[data-mode="edit"] {
+  background: var(--apple-blue);
+  color: #FFFFFF;
+}
+
+/* Modo Lectura: oculta herramientas de edición y bloquea interruptores */
+.app-shell.is-read-mode #btnImportExcel,
+.app-shell.is-read-mode #btnClearList,
+.app-shell.is-read-mode #btnNewExpediente,
+.app-shell.is-read-mode #fabMobile,
+.app-shell.is-read-mode #btnAddGrupo,
+.app-shell.is-read-mode #btnEmptyImport,
+.app-shell.is-read-mode #btnEmptyNew,
+.app-shell.is-read-mode .btn-unarchive {
+  display: none !important;
+}
+
+.app-shell.is-read-mode .badge-pendiente[disabled],
+.app-shell.is-read-mode .ios-switch.is-locked,
+.app-shell.is-read-mode .ios-switch.is-locked .ios-slider {
+  cursor: default;
+  opacity: 0.78;
+}
+
+.wide-modal.is-read-mode #btnFechaHoy,
+.wide-modal.is-read-mode #modalDeleteZone,
+.wide-modal.is-read-mode #btnSubmitModal {
+  display: none !important;
+}
+
+.wide-modal.is-read-mode .header-toggle-pill {
+  cursor: default;
+}
+
+.wide-modal.is-read-mode .patrocinado-option {
+  cursor: default;
 }
 
 /* Buttons */
@@ -2150,7 +2209,6 @@ button {
     padding: 3px 6px;
   }
 
-  .export-group,
   #btnNewExpediente {
     display: none;
   }
