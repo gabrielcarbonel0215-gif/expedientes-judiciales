@@ -6,8 +6,18 @@ import { detectEspecialidad, generateId } from './utils.js';
  */
 export const GOOGLE_SCRIPT_URL = '';
 
-const STORAGE_KEY = 'expedientes_judiciales_v1';
+const STORAGE_KEY = 'expedientes_app_v2';
+const LEGACY_STORAGE_KEYS = ['expedientes_judiciales_v1'];
 const PERSONAS_KEY = 'expedientes_personas_v1';
+
+// Limpia claves antiguas para evitar que queden datos ficticios en caché
+LEGACY_STORAGE_KEYS.forEach((legacyKey) => {
+  try {
+    localStorage.removeItem(legacyKey);
+  } catch {
+    // Ignorar si localStorage no está disponible
+  }
+});
 
 const DEFAULT_PERSONAS = [
   {

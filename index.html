@@ -161,56 +161,22 @@
         <!-- KPIs -->
         <section class="kpi-grid" aria-label="Resumen de expedientes">
           <article class="kpi-card">
-            <div class="kpi-header">
-              <span class="kpi-label">Total de Expedientes</span>
-              <span class="kpi-icon kpi-icon-blue" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
-                  <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
-                  <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
-                  <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
-                </svg>
-              </span>
-            </div>
+            <span class="kpi-label">Total de Expedientes</span>
             <div class="kpi-value" id="kpiTotal">0</div>
           </article>
 
           <article class="kpi-card">
-            <div class="kpi-header">
-              <span class="kpi-label">Pendientes</span>
-              <span class="kpi-icon kpi-icon-amber" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="12" cy="12" r="9"></circle>
-                  <polyline points="12 7 12 12 15 14"></polyline>
-                </svg>
-              </span>
-            </div>
+            <span class="kpi-label">Pendientes</span>
             <div class="kpi-value" id="kpiPendientes">0</div>
           </article>
 
           <article class="kpi-card">
-            <div class="kpi-header">
-              <span class="kpi-label">Revisados</span>
-              <span class="kpi-icon kpi-icon-green" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                  <polyline points="20 6 9 17 4 12"></polyline>
-                </svg>
-              </span>
-            </div>
+            <span class="kpi-label">Revisados</span>
             <div class="kpi-value" id="kpiRevisados">0</div>
           </article>
 
           <article class="kpi-card">
-            <div class="kpi-header">
-              <span class="kpi-label">Sin Revisar</span>
-              <span class="kpi-icon kpi-icon-red" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="12" cy="12" r="9"></circle>
-                  <line x1="12" y1="8" x2="12" y2="12"></line>
-                  <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                </svg>
-              </span>
-            </div>
+            <span class="kpi-label">Sin Revisar</span>
             <div class="kpi-value" id="kpiSinRevisar">0</div>
           </article>
         </section>
@@ -257,13 +223,11 @@
             <table class="expedientes-table">
               <thead>
                 <tr>
-                  <th>Expediente y Materia</th>
+                  <th>Expediente y materia</th>
                   <th>Juzgado / Especialista</th>
-                  <th>Partes Procesales</th>
-                  <th>Última Resolución</th>
-                  <th>Fecha Revisión</th>
-                  <th>Pendiente</th>
-                  <th>Revisado</th>
+                  <th>Partes procesales</th>
+                  <th>Última resolución</th>
+                  <th class="th-right">Estado y revisión</th>
                 </tr>
               </thead>
               <tbody id="tableBody">

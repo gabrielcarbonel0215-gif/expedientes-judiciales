@@ -177,6 +177,9 @@ export function renderExpedientes(items, { hasAnyInPersona = true } = {}) {
   tableBody.innerHTML = items
     .map((item) => {
       const id = escapeHtml(item.id);
+      const revLabel = item.revisado
+        ? `Rev. ${escapeHtml(item.fecha_revision || 'Hoy')}`
+        : 'Sin revisar';
       return `
         <tr data-id="${id}">
           <td>
@@ -193,11 +196,11 @@ export function renderExpedientes(items, { hasAnyInPersona = true } = {}) {
           <td>
             <div class="partes-stack">
               <div class="parte-line">
-                <span class="parte-role">Dte:</span>
+                <span class="parte-role">DTE:</span>
                 <span>${escapeHtml(item.demandante || '—')}</span>
               </div>
               <div class="parte-line">
-                <span class="parte-role">Ddo:</span>
+                <span class="parte-role">DDO:</span>
                 <span class="cell-secondary">${escapeHtml(item.demandado || '—')}</span>
               </div>
               ${renderPhoneActions(item.telefono_demandante)}
@@ -207,9 +210,15 @@ export function renderExpedientes(items, { hasAnyInPersona = true } = {}) {
             <div class="cell-primary">${escapeHtml(item.ultima_resolucion || '—')}</div>
             <div class="cell-secondary">${escapeHtml(item.fecha_ultima || '')}</div>
           </td>
-          <td>${renderFechaRevision(item.fecha_revision)}</td>
-          <td>${renderPendienteBadge(item)}</td>
-          <td>${renderRevisadoSwitch(item)}</td>
+          <td>
+            <div class="estado-cell">
+              <div class="estado-meta">
+                ${renderPendienteBadge(item)}
+                <span class="rev-date-text">${revLabel}</span>
+              </div>
+              ${renderRevisadoSwitch(item)}
+            </div>
+          </td>
         </tr>
       `;
     })
