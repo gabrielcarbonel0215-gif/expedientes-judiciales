@@ -23,23 +23,11 @@
       </div>
 
       <div class="welcome-cloud-bar">
-        <button type="button" class="cloud-pill" id="btnWelcomeCloudConfig" title="Configurar almacenamiento en la nube">
+        <div class="cloud-pill is-synced" id="welcomeSyncStatus" aria-live="polite">
           <span class="sync-dot" id="welcomeSyncDot"></span>
           <span class="sync-mini-spinner hidden" id="welcomeSyncSpinner" aria-hidden="true"></span>
-          <span id="welcomeSyncText">Modo Local · Configurar Nube</span>
-          <svg class="sync-gear-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-          </svg>
-        </button>
-        <button type="button" class="cloud-pill cloud-pill-sync hidden" id="btnWelcomeManualSync" title="Sincronizar con la nube">
-          <svg class="sync-refresh-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="23 4 23 10 17 10"></polyline>
-            <polyline points="1 20 1 14 7 14"></polyline>
-            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-          </svg>
-          <span>Sincronizar</span>
-        </button>
+          <span id="welcomeSyncText">En línea</span>
+        </div>
       </div>
     </div>
   </section>
@@ -108,23 +96,11 @@
                 <h1 class="brand-title">Expedientes</h1>
               </button>
               <div class="sync-controls">
-                <button type="button" class="sync-status" id="btnCloudConfig" title="Configuración de Nube (Cloudflare D1)">
+                <div class="sync-status is-synced" id="syncStatus" aria-live="polite">
                   <span class="sync-dot" id="syncDot"></span>
                   <span class="sync-mini-spinner hidden" id="syncSpinner" aria-hidden="true"></span>
-                  <span id="syncStatusText">Modo Local</span>
-                  <svg class="sync-gear-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="3"></circle>
-                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                  </svg>
-                </button>
-                <button type="button" class="btn-sync-now hidden" id="btnManualSync" title="Refrescar cambios desde Google Sheets o desde otro dispositivo">
-                  <svg class="sync-refresh-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="23 4 23 10 17 10"></polyline>
-                    <polyline points="1 20 1 14 7 14"></polyline>
-                    <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-                  </svg>
-                  <span class="sync-now-label">Sincronizar</span>
-                </button>
+                  <span id="syncStatusText">En línea</span>
+                </div>
               </div>
             </div>
           </div>
@@ -600,79 +576,7 @@
     </div>
   </div>
 
-  <!-- 6. Modal: Configuración de Nube (Cloudflare Worker + D1) -->
-  <div class="backdrop hidden" id="cloudBackdrop" aria-hidden="true"></div>
-  <div class="mini-modal cloud-modal hidden" id="cloudModal" role="dialog" aria-modal="true" aria-labelledby="cloudModalTitle">
-    <div class="mini-modal-header">
-      <h2 id="cloudModalTitle">Configuración de Nube</h2>
-      <button type="button" class="btn-icon-close" id="btnCloseCloudModal" aria-label="Cerrar">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
-    </div>
-    <form id="cloudConfigForm" class="mini-modal-body">
-      <div class="cloud-status-banner" id="cloudConnectionInfo">
-        <span class="sync-dot" id="modalCloudDot"></span>
-        <span id="modalCloudSummary">Sin conexión configurada (Modo Local)</span>
-      </div>
-
-      <button type="button" class="btn-primary btn-share-magic hidden" id="btnCopyMagicLink">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
-          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
-        </svg>
-        <span>Copiar enlace para compartir</span>
-      </button>
-
-      <div class="settings-card cloud-fields">
-        <div class="field-item">
-          <label for="cloud_api_key">Clave de acceso del estudio <span class="req">*</span></label>
-          <div class="api-key-group">
-            <input
-              type="password"
-              id="cloud_api_key"
-              name="apiKey"
-              placeholder="Pega tu clave de acceso"
-              autocomplete="off"
-              required
-            />
-            <button type="button" class="btn-inline-action" id="btnToggleApiKey" title="Mostrar u ocultar clave">Ver</button>
-          </div>
-        </div>
-
-        <details class="cloud-advanced">
-          <summary>Configuración avanzada (URL del Worker)</summary>
-          <div class="field-item cloud-advanced-field">
-            <label for="cloud_worker_url">URL del Cloudflare Worker</label>
-            <input
-              type="url"
-              id="cloud_worker_url"
-              name="workerUrl"
-              placeholder="https://expedientes-judiciales-api.savialex.workers.dev"
-              autocomplete="off"
-              required
-            />
-          </div>
-        </details>
-      </div>
-
-      <p class="cloud-help-text">
-        Tu clave se guarda únicamente en el <code>localStorage</code> de este dispositivo y nunca en el código público.
-      </p>
-
-      <div class="mini-modal-footer cloud-modal-footer">
-        <button type="button" class="btn-danger-ghost hidden" id="btnDisconnectCloud">Desconectar</button>
-        <div class="cloud-footer-right">
-          <button type="button" class="btn-secondary" id="btnCancelCloudModal">Cancelar</button>
-          <button type="submit" class="btn-primary" id="btnSaveCloudConfig">Guardar y sincronizar</button>
-        </div>
-      </div>
-    </form>
-  </div>
-
-  <!-- 8. Modal: Confirmar Eliminar Perfil con PIN -->
+  <!-- 6. Modal: Confirmar Eliminar Perfil con PIN -->
   <div class="backdrop hidden" id="deletePersonaBackdrop" aria-hidden="true"></div>
   <div class="mini-modal hidden" id="deletePersonaModal" role="dialog" aria-modal="true" aria-labelledby="deletePersonaTitle">
     <div class="mini-modal-header">

@@ -32,3 +32,12 @@ CREATE INDEX IF NOT EXISTS idx_expedientes_expediente
 
 CREATE INDEX IF NOT EXISTS idx_expedientes_updated_at
   ON expedientes (updated_at);
+
+CREATE TABLE IF NOT EXISTS personas (
+  nombre TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL,
+  deleted INTEGER NOT NULL DEFAULT 0
+);
+
+INSERT OR IGNORE INTO personas (nombre, created_at, deleted)
+VALUES ('Gabriel', '2026-12-05T00:00:00.000Z', 0);

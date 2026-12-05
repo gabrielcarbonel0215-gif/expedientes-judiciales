@@ -1,15 +1,14 @@
 import { detectEspecialidad, generateId } from './utils.js';
 
 export const DEFAULT_WORKER_URL = 'https://expedientes-judiciales-api.savialex.workers.dev';
-export const PUBLIC_APP_URL = 'https://gabrielcarbonel0215-gif.github.io/expedientes-judiciales/';
 
 const STORAGE_KEY = 'expedientes_app_v2';
 const OUTBOX_KEY = 'expedientes_sync_outbox_v1';
-const CLOUD_CONFIG_KEY = 'expedientes_cloud_config_v1';
-const LEGACY_STORAGE_KEYS = ['expedientes_judiciales_v1'];
+const PERSONAS_OUTBOX_KEY = 'expedientes_personas_outbox_v1';
+const LEGACY_STORAGE_KEYS = ['expedientes_judiciales_v1', 'expedientes_cloud_config_v1'];
 const PERSONAS_KEY = 'expedientes_personas_v1';
 
-// Limpia claves antiguas para evitar que queden datos ficticios en caché
+// Limpia claves antiguas
 LEGACY_STORAGE_KEYS.forEach((legacyKey) => {
   try {
     localStorage.removeItem(legacyKey);
@@ -28,8 +27,8 @@ const DEFAULT_PERSONAS = [
 
 const syncListeners = new Set();
 let currentSyncState = {
-  mode: 'local', // 'local' | 'synced' | 'syncing' | 'pending' | 'error'
-  message: 'Modo Local',
+  mode: 'synced', // 'synced' | 'syncing' | 'pending' | 'error'
+  message: 'En línea',
   lastSyncAt: null,
   pendingCount: 0
 };
@@ -88,84 +87,6 @@ function parseEpochMs(value) {
   return Number.isNaN(ms) ? 0 : ms;
 }
 
-export function getCloudConfig() {
-  try {
-    const raw = localStorage.getItem(CLOUD_CONFIG_KEY);
-    if (!raw) return { workerUrl: DEFAULT_WORKER_URL, apiKey: '', lastSyncAt: '' };
-    const parsed = JSON.parse(raw);
-    const savedUrl = String(parsed?.workerUrl || '').trim().replace(/\/+$/, '');
-    return {
-      workerUrl: savedUrl || DEFAULT_WORKER_URL,
-      apiKey: String(parsed?.apiKey || '').trim(),
-      lastSyncAt: String(parsed?.lastSyncAt || '').trim()
-    };
-  } catch {
-    return { workerUrl: DEFAULT_WORKER_URL, apiKey: '', lastSyncAt: '' };
-  }
-}
-
-export function buildMagicShareLink(apiKey = getCloudConfig().apiKey) {
-  const cleanKey = String(apiKey || '').trim();
-  if (!cleanKey) return '';
-  return `${PUBLIC_APP_URL}#key=${encodeURIComponent(cleanKey)}`;
-}
-
-/**
- * Extrae `#key=...` o `?key=...` de la URL actual, limpia la barra de direcciones
- * inmediatamente con `history.replaceState` y guarda la clave en `localStorage`.
- */
-export function consumeMagicKeyFromUrl() {
-  if (typeof window === 'undefined') return '';
-
-  const searchParams = new URLSearchParams(window.location.search || '');
-  let magicKey = (searchParams.get('key') || '').trim();
-
-  let nextHash = window.location.hash || '';
-  if (!magicKey && nextHash) {
-    const rawHash = nextHash.startsWith('#') ? nextHash.slice(1) : nextHash;
-    const hashParams = new URLSearchParams(rawHash.startsWith('/') ? '' : rawHash);
-    const fromHash = (hashParams.get('key') || '').trim();
-    if (fromHash) {
-      magicKey = fromHash;
-      hashParams.delete('key');
-      const remainingHash = hashParams.toString();
-      nextHash = remainingHash ? `#${remainingHash}` : '#/';
-    }
-  }
-
-  if (!magicKey) return '';
-
-  if (searchParams.has('key')) {
-    searchParams.delete('key');
-  }
-  const remainingSearch = searchParams.toString();
-  const cleanUrl = `${window.location.pathname}${remainingSearch ? `?${remainingSearch}` : ''}${nextHash || '#/'}`;
-  window.history.replaceState(window.history.state, '', cleanUrl);
-
-  const existingLocal = readLocal();
-  const currentCfg = getCloudConfig();
-  setCloudConfigStorage({
-    workerUrl: currentCfg.workerUrl || DEFAULT_WORKER_URL,
-    apiKey: magicKey,
-    lastSyncAt: ''
-  });
-  if (existingLocal.length > 0) {
-    queueOutboxRecords(existingLocal);
-  }
-  initInitialSyncState();
-  return magicKey;
-}
-
-export function isCloudMode() {
-  const cfg = getCloudConfig();
-  return Boolean(cfg.workerUrl && cfg.workerUrl.startsWith('http') && cfg.apiKey);
-}
-
-// Compatibilidad con nombre anterior
-export function isGoogleSheetsMode() {
-  return isCloudMode();
-}
-
 export function getSyncState() {
   return { ...currentSyncState };
 }
@@ -176,8 +97,38 @@ export function subscribeSyncStatus(listener) {
   return () => syncListeners.delete(listener);
 }
 
+function readOutbox() {
+  try {
+    const raw = localStorage.getItem(OUTBOX_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeOutbox(map) {
+  localStorage.setItem(OUTBOX_KEY, JSON.stringify(map));
+}
+
+function readPersonasOutbox() {
+  try {
+    const raw = localStorage.getItem(PERSONAS_OUTBOX_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writePersonasOutbox(map) {
+  localStorage.setItem(PERSONAS_OUTBOX_KEY, JSON.stringify(map));
+}
+
 function emitSyncState(patch) {
-  const outboxCount = Object.keys(readOutbox()).length;
+  const outboxCount = Object.keys(readOutbox()).length + Object.keys(readPersonasOutbox()).length;
   currentSyncState = {
     ...currentSyncState,
     ...patch,
@@ -194,38 +145,13 @@ function emitSyncState(patch) {
 }
 
 function initInitialSyncState() {
-  const cfg = getCloudConfig();
-  const pendingCount = Object.keys(readOutbox()).length;
-  if (!isCloudMode()) {
-    currentSyncState = {
-      mode: 'local',
-      message: 'Modo Local',
-      lastSyncAt: null,
-      pendingCount: 0
-    };
-    return;
-  }
+  const pendingCount = Object.keys(readOutbox()).length + Object.keys(readPersonasOutbox()).length;
   currentSyncState = {
     mode: pendingCount > 0 ? 'pending' : 'synced',
-    message: pendingCount > 0 ? `Pendiente (${pendingCount})` : 'Sincronizado',
-    lastSyncAt: cfg.lastSyncAt || null,
+    message: pendingCount > 0 ? 'Pendiente' : 'En línea',
+    lastSyncAt: null,
     pendingCount
   };
-}
-
-function setCloudConfigStorage(nextConfig) {
-  localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(nextConfig));
-}
-
-export function clearCloudConfig() {
-  localStorage.removeItem(CLOUD_CONFIG_KEY);
-  localStorage.removeItem(OUTBOX_KEY);
-  emitSyncState({
-    mode: 'local',
-    message: 'Modo Local',
-    lastSyncAt: null,
-    pendingCount: 0
-  });
 }
 
 export function fetchPersonas() {
@@ -242,32 +168,83 @@ export function fetchPersonas() {
   }
 }
 
-export function createPersona({ nombre, rol }) {
+function writePersonasLocal(personas) {
+  localStorage.setItem(PERSONAS_KEY, JSON.stringify(personas));
+}
+
+function queuePersonaMutation(action, nombre, createdAt = null) {
+  const outbox = readPersonasOutbox();
+  const key = normalizePersonaId(nombre);
+  outbox[key] = {
+    action,
+    nombre: String(nombre || '').trim(),
+    created_at: createdAt || new Date().toISOString()
+  };
+  writePersonasOutbox(outbox);
+}
+
+export async function createPersona({ nombre, rol }) {
   const personas = fetchPersonas();
   const cleanName = String(nombre || '').trim();
   const baseId = normalizePersonaId(cleanName) || 'persona';
-  const uniqueId = personas.some((p) => p.id === baseId)
-    ? `${baseId}-${Date.now().toString(36)}`
-    : baseId;
+
+  const existing = personas.find(
+    (p) => p.id === baseId || normalizePersonaId(p.nombre) === baseId
+  );
+  if (existing) {
+    return existing;
+  }
+
+  const nowIso = new Date().toISOString();
   const newPersona = {
-    id: uniqueId,
+    id: baseId,
     nombre: cleanName,
-    rol: String(rol || '').trim() || 'Encargado de procesos'
+    rol: String(rol || '').trim() || 'Encargado de procesos',
+    created_at: nowIso
   };
   personas.push(newPersona);
-  localStorage.setItem(PERSONAS_KEY, JSON.stringify(personas));
+  writePersonasLocal(personas);
+
+  queuePersonaMutation('upsert', cleanName, nowIso);
+  await pushPendingChanges('Guardando perfil...');
   return newPersona;
 }
 
 export async function deletePersona(personaId) {
   const targetNorm = normalizePersonaId(personaId);
   const personas = fetchPersonas();
+  const targetPersona = personas.find(
+    (p) => p.id === personaId || normalizePersonaId(p.id) === targetNorm
+  );
+  const targetName = targetPersona?.nombre || personaId;
+
   const nextPersonas = personas.filter(
     (p) => p.id !== personaId && normalizePersonaId(p.id) !== targetNorm
   );
-  localStorage.setItem(PERSONAS_KEY, JSON.stringify(nextPersonas));
-  const remainingExpedientes = await clearExpedientesForPersona(personaId);
-  return { personas: nextPersonas, expedientes: remainingExpedientes };
+  writePersonasLocal(nextPersonas);
+
+  // Limpiar expedientes locales asociados al perfil eliminado
+  const remainingExpedientes = readLocal().filter(
+    (item) => normalizePersonaId(item.encargado) !== targetNorm
+  );
+  writeLocal(remainingExpedientes);
+
+  // Limpiar posibles ediciones pendientes de esos expedientes en outbox
+  const expOutbox = readOutbox();
+  for (const [id, item] of Object.entries(expOutbox)) {
+    if (normalizePersonaId(item.encargado) === targetNorm) {
+      delete expOutbox[id];
+    }
+  }
+  writeOutbox(expOutbox);
+
+  queuePersonaMutation('delete', targetName);
+  await pushPendingChanges('Eliminando perfil...');
+
+  return {
+    personas: fetchPersonas(),
+    expedientes: readLocal()
+  };
 }
 
 function resolvePersonaId(rawEncargado, personasList) {
@@ -282,35 +259,58 @@ function resolvePersonaId(rawEncargado, personasList) {
   return match ? match.id : normId;
 }
 
-function discoverPersonasFromRecords(rawRecords) {
-  if (!Array.isArray(rawRecords) || !rawRecords.length) return fetchPersonas();
-  const personas = fetchPersonas();
-  let changed = false;
+function reconcilePersonasFromServer(serverPersonas, serverExpedientes) {
+  const localPersonas = fetchPersonas();
+  const byNorm = new Map();
 
-  for (const raw of rawRecords) {
+  for (const sp of serverPersonas || []) {
+    const cleanName = String(sp?.nombre || '').trim();
+    if (!cleanName) continue;
+    const normId = normalizePersonaId(cleanName);
+    const localMatch = localPersonas.find((lp) => normalizePersonaId(lp.nombre) === normId || lp.id === normId);
+    byNorm.set(normId, {
+      id: localMatch?.id || normId,
+      nombre: cleanName,
+      rol: localMatch?.rol || 'Encargado de procesos',
+      created_at: sp.created_at || localMatch?.created_at || new Date().toISOString()
+    });
+  }
+
+  // Asegurar que perfiles usados en expedientes activos también aparezcan
+  for (const raw of serverExpedientes || []) {
     const rawEnc = String(raw?.encargado || '').trim();
     if (!rawEnc) continue;
     const normId = normalizePersonaId(rawEnc);
-    const exists = personas.some(
-      (p) =>
-        p.id.toLowerCase() === rawEnc.toLowerCase() ||
-        p.id === normId ||
-        normalizePersonaId(p.nombre) === normId
-    );
-    if (!exists) {
-      personas.push({
+    if (!byNorm.has(normId)) {
+      byNorm.set(normId, {
         id: normId,
         nombre: formatPersonaDisplayName(rawEnc),
-        rol: 'Encargado de procesos'
+        rol: 'Encargado de procesos',
+        created_at: new Date().toISOString()
       });
-      changed = true;
     }
   }
 
-  if (changed) {
-    localStorage.setItem(PERSONAS_KEY, JSON.stringify(personas));
+  // Aplicar cambios locales pendientes de perfiles que aún no suben
+  const pendingPersonas = readPersonasOutbox();
+  for (const [normId, entry] of Object.entries(pendingPersonas)) {
+    if (entry.action === 'delete') {
+      byNorm.delete(normId);
+    } else if (entry.action === 'upsert' && entry.nombre) {
+      if (!byNorm.has(normId)) {
+        byNorm.set(normId, {
+          id: normId,
+          nombre: entry.nombre,
+          rol: 'Encargado de procesos',
+          created_at: entry.created_at || new Date().toISOString()
+        });
+      }
+    }
   }
-  return personas;
+
+  const next = Array.from(byNorm.values());
+  writePersonasLocal(next);
+  return next;
 }
 
 function normalizeRecord(raw, personas = null) {
@@ -388,21 +388,6 @@ function writeLocal(items) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
 }
 
-function readOutbox() {
-  try {
-    const raw = localStorage.getItem(OUTBOX_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeOutbox(map) {
-  localStorage.setItem(OUTBOX_KEY, JSON.stringify(map));
-}
-
 function queueOutboxRecords(records) {
   const outbox = readOutbox();
   for (const rec of records) {
@@ -415,23 +400,13 @@ function queueOutboxRecords(records) {
   writeOutbox(outbox);
 }
 
-async function workerFetch(path, { method = 'GET', body = null, workerUrl, apiKey } = {}) {
-  const cfg = getCloudConfig();
-  const baseUrl = String(workerUrl || cfg.workerUrl || '').trim().replace(/\/+$/, '');
-  const key = String(apiKey || cfg.apiKey || '').trim();
-
-  if (!baseUrl || !key) {
-    throw new Error('Falta configurar la URL del Worker o la API Key');
-  }
-
-  const headers = {
-    'X-API-Key': key
-  };
+async function workerFetch(path, { method = 'GET', body = null } = {}) {
+  const headers = {};
   if (body !== null) {
     headers['Content-Type'] = 'application/json';
   }
 
-  const response = await fetch(`${baseUrl}${path}`, {
+  const response = await fetch(`${DEFAULT_WORKER_URL}${path}`, {
     method,
     headers,
     body: body !== null ? JSON.stringify(body) : undefined
@@ -453,8 +428,8 @@ async function workerFetch(path, { method = 'GET', body = null, workerUrl, apiKe
   return data;
 }
 
-function applyServerReconciliation(serverActiveRecords) {
-  const personas = discoverPersonasFromRecords(serverActiveRecords);
+function applyServerReconciliation(serverActiveRecords, serverPersonas) {
+  const personas = reconcilePersonasFromServer(serverPersonas, serverActiveRecords);
   const byId = new Map();
 
   for (const raw of serverActiveRecords) {
@@ -480,10 +455,60 @@ function applyServerReconciliation(serverActiveRecords) {
 
   const merged = Array.from(byId.values());
   writeLocal(merged);
-  return merged;
+  return { records: merged, personas };
+}
+
+async function flushPersonasOutboxInternal() {
+  const outbox = readPersonasOutbox();
+  const entries = Object.entries(outbox);
+  if (!entries.length) return;
+
+  const upserts = [];
+  const deletes = [];
+
+  for (const [key, entry] of entries) {
+    if (entry.action === 'delete') {
+      deletes.push([key, entry]);
+    } else if (entry.action === 'upsert' && entry.nombre) {
+      upserts.push([key, entry]);
+    }
+  }
+
+  if (upserts.length > 0) {
+    await workerFetch('/api/personas', {
+      method: 'POST',
+      body: {
+        personas: upserts.map(([, entry]) => ({
+          nombre: entry.nombre,
+          created_at: entry.created_at
+        }))
+      }
+    });
+    const latest = readPersonasOutbox();
+    for (const [key, entry] of upserts) {
+      if (latest[key]?.action === 'upsert' && latest[key]?.created_at === entry.created_at) {
+        delete latest[key];
+      }
+    }
+    writePersonasOutbox(latest);
+  }
+
+  for (const [key, entry] of deletes) {
+    await workerFetch('/api/personas/delete', {
+      method: 'POST',
+      body: { nombre: entry.nombre }
+    });
+    const latest = readPersonasOutbox();
+    if (latest[key]?.action === 'delete') {
+      delete latest[key];
+      writePersonasOutbox(latest);
+    }
+  }
 }
 
 async function flushOutboxInternal() {
+  await flushPersonasOutboxInternal();
+
   const outbox = readOutbox();
   const pendingList = Object.values(outbox);
   if (!pendingList.length) return { applied: [], skipped: [] };
@@ -501,7 +526,6 @@ async function flushOutboxInternal() {
     }
   });
 
-  // Limpiar de la cola únicamente las versiones ya enviadas (conservar ediciones posteriores en vuelo)
   const latestOutbox = readOutbox();
   for (const [id, sentMs] of sentTimestamps.entries()) {
     const currentPending = latestOutbox[id];
@@ -511,9 +535,8 @@ async function flushOutboxInternal() {
   }
   writeOutbox(latestOutbox);
 
-  // Si D1 devolvió versiones ganadoras (p. ej. Sheets tenía un cambio más reciente), actualizar caché local
   if (Array.isArray(result?.skipped) && result.skipped.length > 0) {
-    const personas = discoverPersonasFromRecords(result.skipped);
+    const personas = fetchPersonas();
     const localItems = readLocal();
     const map = new Map(localItems.map((i) => [i.id, i]));
     for (const rawWinner of result.skipped) {
@@ -530,61 +553,47 @@ async function flushOutboxInternal() {
   return result;
 }
 
-export async function syncWithCloud({ throwOnError = false } = {}) {
-  if (!isCloudMode()) {
-    emitSyncState({ mode: 'local', message: 'Modo Local' });
-    return { records: readLocal(), synced: false };
-  }
-
+export async function syncWithCloud({ silent = false } = {}) {
   return runQueuedCloudTask(async () => {
-    emitSyncState({ mode: 'syncing', message: 'Sincronizando...' });
+    if (!silent) {
+      emitSyncState({ mode: 'syncing', message: 'Sincronizando...' });
+    }
     try {
       await flushOutboxInternal();
       const res = await workerFetch('/api/expedientes', { method: 'GET' });
       const serverRecords = Array.isArray(res?.data) ? res.data : [];
-      const merged = applyServerReconciliation(serverRecords);
+      const serverPersonas = Array.isArray(res?.personas) ? res.personas : [];
+      const { records, personas } = applyServerReconciliation(serverRecords, serverPersonas);
 
       const nowIso = res?.synced_at || new Date().toISOString();
-      const cfg = getCloudConfig();
-      setCloudConfigStorage({ ...cfg, lastSyncAt: nowIso });
       emitSyncState({
         mode: 'synced',
-        message: 'Sincronizado',
+        message: 'En línea',
         lastSyncAt: nowIso
       });
 
-      return { records: merged, synced: true, syncedAt: nowIso };
+      return { records, personas, synced: true, syncedAt: nowIso };
     } catch (err) {
-      const pendingCount = Object.keys(readOutbox()).length;
-      const isAuthErr = err?.status === 401 || err?.status === 403;
+      const pendingCount = Object.keys(readOutbox()).length + Object.keys(readPersonasOutbox()).length;
       emitSyncState({
-        mode: isAuthErr ? 'error' : pendingCount > 0 ? 'pending' : 'error',
-        message: isAuthErr ? 'API Key inválida' : 'Sin conexión'
+        mode: pendingCount > 0 ? 'pending' : 'error',
+        message: pendingCount > 0 ? 'Pendiente' : 'Sin conexión'
       });
-      if (throwOnError) throw err;
-      return { records: readLocal(), synced: false, error: err };
+      return { records: readLocal(), personas: fetchPersonas(), synced: false, error: err };
     }
   });
 }
 
 async function pushPendingChanges(label = 'Guardando...') {
-  if (!isCloudMode()) {
-    emitSyncState({ mode: 'local', message: 'Modo Local' });
-    return { synced: false, localOnly: true };
-  }
-
   return runQueuedCloudTask(async () => {
     emitSyncState({ mode: 'syncing', message: label });
     try {
       const res = await flushOutboxInternal();
       const nowIso = res?.synced_at || new Date().toISOString();
-      const cfg = getCloudConfig();
-      setCloudConfigStorage({ ...cfg, lastSyncAt: nowIso });
-
-      const remaining = Object.keys(readOutbox()).length;
+      const remaining = Object.keys(readOutbox()).length + Object.keys(readPersonasOutbox()).length;
       emitSyncState({
         mode: remaining > 0 ? 'pending' : 'synced',
-        message: remaining > 0 ? `Pendiente (${remaining})` : 'Sincronizado',
+        message: remaining > 0 ? 'Pendiente' : 'En línea',
         lastSyncAt: nowIso
       });
       return {
@@ -593,63 +602,16 @@ async function pushPendingChanges(label = 'Guardando...') {
         records: readLocal()
       };
     } catch (err) {
-      const isAuthErr = err?.status === 401 || err?.status === 403;
       emitSyncState({
-        mode: isAuthErr ? 'error' : 'pending',
-        message: isAuthErr ? 'API Key inválida' : 'Pendiente de sync'
+        mode: 'pending',
+        message: 'Pendiente'
       });
-      return { synced: false, error: err, isAuthError: isAuthErr };
+      return { synced: false, error: err };
     }
   });
 }
 
-/**
- * Prueba conexión contra el Worker, guarda credenciales en localStorage,
- * sube expedientes locales existentes si los hubiera y descarga estado D1.
- */
-export async function testAndSaveCloudConfig({ workerUrl = '', apiKey }) {
-  const cleanUrl = String(workerUrl || DEFAULT_WORKER_URL).trim().replace(/\/+$/, '');
-  const cleanKey = String(apiKey || '').trim();
-
-  if (!cleanUrl || !/^https?:\/\//i.test(cleanUrl)) {
-    throw new Error('Ingresa una URL válida de Cloudflare Worker (https://...)');
-  }
-  if (!cleanKey) {
-    throw new Error('Ingresa tu API Key');
-  }
-
-  // 1. Verificar conectividad y API Key antes de persistir
-  await workerFetch('/api/expedientes', {
-    method: 'GET',
-    workerUrl: cleanUrl,
-    apiKey: cleanKey
-  });
-
-  // 2. Guardar credenciales localmente y encolar registros locales existentes para no perderlos
-  const existingLocal = readLocal();
-  setCloudConfigStorage({
-    workerUrl: cleanUrl,
-    apiKey: cleanKey,
-    lastSyncAt: ''
-  });
-
-  if (existingLocal.length > 0) {
-    queueOutboxRecords(existingLocal);
-  }
-
-  // 3. Ejecutar sincronización bidireccional inmediata
-  return await syncWithCloud({ throwOnError: true });
-}
-
 export function getCachedExpedientes() {
-  return readLocal();
-}
-
-export async function fetchExpedientes() {
-  if (isCloudMode()) {
-    const result = await syncWithCloud();
-    return result.records;
-  }
   return readLocal();
 }
 
@@ -666,13 +628,9 @@ export async function createExpediente(data) {
   items.unshift(record);
   writeLocal(items);
 
-  if (isCloudMode()) {
-    queueOutboxRecords([record]);
-    const pushResult = await pushPendingChanges('Guardando...');
-    return { record, ...pushResult };
-  }
-
-  return { record, synced: false, localOnly: true };
+  queueOutboxRecords([record]);
+  const pushResult = await pushPendingChanges('Guardando...');
+  return { record, ...pushResult };
 }
 
 export async function updateExpediente(data) {
@@ -692,14 +650,10 @@ export async function updateExpediente(data) {
   }
   writeLocal(items);
 
-  if (isCloudMode()) {
-    queueOutboxRecords([record]);
-    const pushResult = await pushPendingChanges('Guardando...');
-    const finalRecord = readLocal().find((i) => i.id === record.id) || record;
-    return { record: finalRecord, ...pushResult };
-  }
-
-  return { record, synced: false, localOnly: true };
+  queueOutboxRecords([record]);
+  const pushResult = await pushPendingChanges('Guardando...');
+  const finalRecord = readLocal().find((i) => i.id === record.id) || record;
+  return { record: finalRecord, ...pushResult };
 }
 
 export async function deleteExpediente(id) {
@@ -708,7 +662,7 @@ export async function deleteExpediente(id) {
   const remaining = items.filter((item) => item.id !== id);
   writeLocal(remaining);
 
-  if (isCloudMode() && existing) {
+  if (existing) {
     const tombstone = {
       ...existing,
       deleted: 1,
@@ -718,7 +672,7 @@ export async function deleteExpediente(id) {
     return await pushPendingChanges('Eliminando...');
   }
 
-  return { synced: false, localOnly: true };
+  return { synced: true };
 }
 
 export async function clearExpedientesForPersona(personaId) {
@@ -729,7 +683,7 @@ export async function clearExpedientesForPersona(personaId) {
 
   writeLocal(remaining);
 
-  if (isCloudMode() && toDelete.length > 0) {
+  if (toDelete.length > 0) {
     const nowIso = new Date().toISOString();
     const tombstones = toDelete.map((item) => ({
       ...item,
@@ -773,7 +727,6 @@ export async function bulkImportExpedientes(importedRecords, { personaId, mode }
       (item) => normalizePersonaId(item.encargado) !== targetPersona
     );
 
-    // Reutilizar ID cuando coincide número de expediente para no duplicar en D1/Sheets
     const existingByExp = new Map();
     for (const item of existingForPersona) {
       const key = item.expediente.toLowerCase();
@@ -801,7 +754,6 @@ export async function bulkImportExpedientes(importedRecords, { personaId, mode }
     changedForCloud.push(...replacedRecords);
     next = [...replacedRecords, ...others];
   } else {
-    // Modo merge: agregar / actualizar sin duplicar (comparando por número de expediente)
     next = [...current];
 
     for (const incoming of normalizedIncoming) {
@@ -836,7 +788,7 @@ export async function bulkImportExpedientes(importedRecords, { personaId, mode }
 
   writeLocal(next);
 
-  if (isCloudMode() && changedForCloud.length > 0) {
+  if (changedForCloud.length > 0) {
     queueOutboxRecords(changedForCloud);
     await pushPendingChanges('Subiendo Excel...');
     return readLocal();

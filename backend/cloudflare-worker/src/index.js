@@ -6,6 +6,8 @@
  * - Cambios desde Google Sheets (source: "sheets"): sobrescriben D1 si
  *   sheets.updated_at >= d1.updated_at (prioridad a Sheets en empate exacto)
  *   y NO reenvían a Sheets para evitar bucles infinitos.
+ * - Perfiles (`personas`): persistidos en D1 para que no desaparezcan aunque
+ *   tengan 0 expedientes.
  */
 
 const ALLOWED_STATIC_ORIGINS = new Set([
@@ -36,20 +38,20 @@ const SELECT_COLUMNS = `
   deleted
 `;
 
-function isAllowedOrigin(origin) {
-  if (!origin) return true; // Server-to-server (ej. Google Apps Script, curl)
+function isAllowedBrowserOrigin(origin) {
+  if (!origin) return false;
   return ALLOWED_STATIC_ORIGINS.has(origin) || LOCALHOST_ORIGIN_RE.test(origin);
 }
 
 function buildCorsHeaders(origin) {
   const headers = {
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, X-API-Key',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin'
   };
 
-  if (origin && isAllowedOrigin(origin)) {
+  if (origin && isAllowedBrowserOrigin(origin)) {
     headers['Access-Control-Allow-Origin'] = origin;
   } else if (!origin) {
     headers['Access-Control-Allow-Origin'] = 'https://gabrielcarbonel0215-gif.github.io';
@@ -204,6 +206,129 @@ function buildUpsertStatement(db, rec) {
     );
 }
 
+async function fetchActivePersonas(db) {
+  const { results } = await db
+    .prepare('SELECT nombre, created_at, deleted FROM personas WHERE deleted = 0 ORDER BY created_at ASC')
+    .all();
+  return results || [];
+}
+
+async function handleGetPersonas(env, origin) {
+  const personas = await fetchActivePersonas(env.DB);
+  return jsonResponse({ ok: true, data: personas }, 200, origin);
+}
+
+async function handleUpsertPersonas(request, env, origin) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ ok: false, error: 'JSON inválido' }, 400, origin);
+  }
+
+  const list = Array.isArray(body?.personas)
+    ? body.personas
+    : body?.nombre
+      ? [body]
+      : Array.isArray(body)
+        ? body
+        : null;
+
+  if (!list) {
+    return jsonResponse({ ok: false, error: 'Se esperaba "nombre" o arreglo "personas"' }, 400, origin);
+  }
+
+  const { results: existingRows } = await env.DB.prepare(
+    'SELECT nombre, created_at, deleted FROM personas'
+  ).all();
+
+  const byLower = new Map();
+  for (const row of existingRows || []) {
+    byLower.set(String(row.nombre || '').trim().toLowerCase(), row);
+  }
+
+  const statements = [];
+  for (const raw of list) {
+    const cleanName = String(typeof raw === 'string' ? raw : raw?.nombre || '').trim();
+    if (!cleanName) continue;
+
+    const existing = byLower.get(cleanName.toLowerCase());
+    const canonicalName = existing ? existing.nombre : cleanName;
+    const createdAt = existing?.created_at || normalizeIsoTimestamp(raw?.created_at);
+
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO personas (nombre, created_at, deleted)
+         VALUES (?, ?, 0)
+         ON CONFLICT(nombre) DO UPDATE SET deleted = 0`
+      ).bind(canonicalName, createdAt)
+    );
+  }
+
+  if (statements.length) {
+    await env.DB.batch(statements);
+  }
+
+  const personas = await fetchActivePersonas(env.DB);
+  return jsonResponse({ ok: true, data: personas }, 200, origin);
+}
+
+async function handleDeletePersona(request, env, ctx, origin) {
+  let nombre = '';
+  const url = new URL(request.url);
+  nombre = (url.searchParams.get('nombre') || '').trim();
+
+  if (!nombre && request.method !== 'GET') {
+    try {
+      const body = await request.json();
+      nombre = String(body?.nombre || '').trim();
+    } catch {
+      nombre = '';
+    }
+  }
+
+  if (!nombre) {
+    return jsonResponse({ ok: false, error: 'Falta el nombre del perfil a eliminar' }, 400, origin);
+  }
+
+  const nowIso = new Date().toISOString();
+  const targetLower = nombre.toLowerCase();
+
+  // Marcar perfil como eliminado (respetando coincidencia insensible a mayúsculas)
+  await env.DB.prepare(
+    'UPDATE personas SET deleted = 1 WHERE LOWER(TRIM(nombre)) = ?'
+  )
+    .bind(targetLower)
+    .run();
+
+  // Marcar todos los expedientes del perfil como eliminados lógicamente
+  const { results: expToDelete } = await env.DB.prepare(
+    `SELECT ${SELECT_COLUMNS} FROM expedientes WHERE deleted = 0 AND LOWER(TRIM(encargado)) = ?`
+  )
+    .bind(targetLower)
+    .all();
+
+  if (expToDelete && expToDelete.length > 0) {
+    await env.DB.prepare(
+      'UPDATE expedientes SET deleted = 1, updated_at = ? WHERE LOWER(TRIM(encargado)) = ?'
+    )
+      .bind(nowIso, targetLower)
+      .run();
+
+    if (env.SHEETS_WEBHOOK_URL) {
+      const tombstones = expToDelete.map((item) => ({
+        ...item,
+        deleted: 1,
+        updated_at: nowIso
+      }));
+      ctx.waitUntil(pushRecordsToSheets(env, tombstones));
+    }
+  }
+
+  const personas = await fetchActivePersonas(env.DB);
+  return jsonResponse({ ok: true, data: personas }, 200, origin);
+}
+
 async function handleGetExpedientes(request, env, origin) {
   const url = new URL(request.url);
   const encargado = (url.searchParams.get('encargado') || '').trim();
@@ -224,12 +349,13 @@ async function handleGetExpedientes(request, env, origin) {
   const sql = `SELECT ${SELECT_COLUMNS} FROM expedientes ${whereClause} ORDER BY updated_at DESC`;
 
   const stmt = params.length ? env.DB.prepare(sql).bind(...params) : env.DB.prepare(sql);
-  const { results } = await stmt.all();
+  const [{ results }, personas] = await Promise.all([stmt.all(), fetchActivePersonas(env.DB)]);
 
   return jsonResponse(
     {
       ok: true,
       data: results || [],
+      personas,
       synced_at: new Date().toISOString()
     },
     200,
@@ -296,6 +422,14 @@ async function handleSyncExpedientes(request, env, ctx, origin) {
 
   const source = String(body?.source || 'web').trim().toLowerCase() === 'sheets' ? 'sheets' : 'web';
 
+  // Las peticiones de Google Sheets siempre deben presentar X-API-Key válida
+  if (source === 'sheets') {
+    const providedKey = request.headers.get('X-API-Key') || '';
+    if (!env.API_SECRET || !timingSafeEqual(providedKey, env.API_SECRET)) {
+      return jsonResponse({ ok: false, error: 'No autorizado: X-API-Key inválida' }, 401, origin);
+    }
+  }
+
   if (rawRecords.length === 0) {
     return jsonResponse(
       { ok: true, source, applied_count: 0, skipped_count: 0, applied: [], skipped: [] },
@@ -304,7 +438,6 @@ async function handleSyncExpedientes(request, env, ctx, origin) {
     );
   }
 
-  // Cargar índice ligero existente para resolver LWW y claves duplicadas en un solo query
   const { results: existingMeta } = await env.DB.prepare(
     'SELECT id, encargado, expediente, updated_at, deleted FROM expedientes'
   ).all();
@@ -342,7 +475,6 @@ async function handleSyncExpedientes(request, env, ctx, origin) {
     if (existing) {
       const incomingMs = parseEpochMs(normalized.updated_at);
       const existingMs = parseEpochMs(existing.updated_at);
-      // Empate exacto: Google Sheets gana (>=); Web solo gana si es estrictamente más reciente (>)
       const shouldOverwrite = source === 'sheets'
         ? incomingMs >= existingMs
         : incomingMs > existingMs;
@@ -367,13 +499,11 @@ async function handleSyncExpedientes(request, env, ctx, origin) {
     }
   }
 
-  // Ejecutar escritura en lotes en D1
   const BATCH_SIZE = 100;
   for (let i = 0; i < statements.length; i += BATCH_SIZE) {
     await env.DB.batch(statements.slice(i, i + BATCH_SIZE));
   }
 
-  // Consultar la versión ganadora de los registros omitidos para devolver estado actualizado al cliente
   const skipped = [];
   if (skippedIds.length > 0) {
     const uniqueSkipped = [...new Set(skippedIds)];
@@ -392,7 +522,6 @@ async function handleSyncExpedientes(request, env, ctx, origin) {
     }
   }
 
-  // Si el cambio vino desde la Web, replicar a Google Sheets en segundo plano sin bloquear la respuesta
   if (source !== 'sheets' && applied.length > 0 && env.SHEETS_WEBHOOK_URL) {
     ctx.waitUntil(pushRecordsToSheets(env, applied));
   }
@@ -416,7 +545,7 @@ export default {
   async fetch(request, env, ctx) {
     const origin = request.headers.get('Origin');
 
-    if (origin && !isAllowedOrigin(origin)) {
+    if (origin && !isAllowedBrowserOrigin(origin)) {
       return jsonResponse({ ok: false, error: 'Origen no permitido por CORS' }, 403, origin);
     }
 
@@ -427,13 +556,12 @@ export default {
       });
     }
 
-    if (!env.API_SECRET) {
-      return jsonResponse({ ok: false, error: 'Falta configurar API_SECRET en Cloudflare' }, 500, origin);
-    }
-
-    const providedKey = request.headers.get('X-API-Key') || '';
-    if (!timingSafeEqual(providedKey, env.API_SECRET)) {
-      return jsonResponse({ ok: false, error: 'No autorizado: X-API-Key inválida' }, 401, origin);
+    // Peticiones server-to-server sin Origin (Apps Script, curl) requieren X-API-Key
+    if (!origin) {
+      const providedKey = request.headers.get('X-API-Key') || '';
+      if (!env.API_SECRET || !timingSafeEqual(providedKey, env.API_SECRET)) {
+        return jsonResponse({ ok: false, error: 'No autorizado: X-API-Key inválida' }, 401, origin);
+      }
     }
 
     const url = new URL(request.url);
@@ -446,6 +574,21 @@ export default {
 
       if (request.method === 'POST' && pathname === '/api/expedientes/sync') {
         return await handleSyncExpedientes(request, env, ctx, origin);
+      }
+
+      if (request.method === 'GET' && pathname === '/api/personas') {
+        return await handleGetPersonas(env, origin);
+      }
+
+      if (request.method === 'POST' && pathname === '/api/personas') {
+        return await handleUpsertPersonas(request, env, origin);
+      }
+
+      if (
+        (request.method === 'DELETE' && pathname === '/api/personas') ||
+        (request.method === 'POST' && pathname === '/api/personas/delete')
+      ) {
+        return await handleDeletePersona(request, env, ctx, origin);
       }
 
       return jsonResponse({ ok: false, error: 'Ruta no encontrada' }, 404, origin);
