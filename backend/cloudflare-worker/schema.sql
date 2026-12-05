@@ -51,4 +51,5 @@ CREATE TABLE IF NOT EXISTS grupos (
 );
 
 INSERT OR IGNORE INTO grupos (nombre, created_at, deleted)
-VALUES ('AVITRASA', '2026-12-05T00:00:00.000Z', 0);
+VALUES ('AVITRASA', '2026-12-05T00:00:00.000Z', 0),
+       ('Carpetas Fiscales', '2026-12-05T00:00:01.000Z', 0);

@@ -1,4 +1,4 @@
-import { detectEspecialidad, generateId } from './utils.js?v=20261205-8';
+import { detectEspecialidad, generateId } from './utils.js?v=20261205-9';
 
 export const DEFAULT_WORKER_URL = 'https://expedientes-judiciales-api.savialex.workers.dev';
 
@@ -9,7 +9,7 @@ const GRUPOS_OUTBOX_KEY = 'expedientes_grupos_outbox_v1';
 const LEGACY_STORAGE_KEYS = ['expedientes_judiciales_v1', 'expedientes_cloud_config_v1'];
 const PERSONAS_KEY = 'expedientes_personas_v1';
 const GRUPOS_KEY = 'expedientes_grupos_v1';
-const DEFAULT_GRUPOS = ['AVITRASA'];
+const DEFAULT_GRUPOS = ['AVITRASA', 'Carpetas Fiscales'];
 
 // Limpia claves antiguas
 LEGACY_STORAGE_KEYS.forEach((legacyKey) => {

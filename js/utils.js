@@ -7,7 +7,6 @@ export const ESPECIALIDADES = [
   { name: 'Civil', color: '#34C759', bg: 'rgba(52, 199, 89, 0.14)' },
   { name: 'Familia', color: '#FF9500', bg: 'rgba(255, 149, 0, 0.14)' },
   { name: 'Penal', color: '#FF3B30', bg: 'rgba(255, 59, 48, 0.12)' },
-  { name: 'Carpetas Fiscales', color: '#0EA5E9', bg: 'rgba(14, 165, 233, 0.14)' },
   { name: 'Contencioso Adm.', color: '#AF52DE', bg: 'rgba(175, 82, 222, 0.14)' },
   { name: 'Constitucional', color: '#5856D6', bg: 'rgba(88, 86, 214, 0.14)' },
   { name: 'Otros', color: '#8E8E93', bg: 'rgba(142, 142, 147, 0.14)' }
@@ -32,13 +31,26 @@ export function isAvitrasaItem(item) {
   );
 }
 
+export function isCarpetaFiscalItem(item) {
+  if (!item || item.archivado) return false;
+  if (String(item.especialidad || '').trim().toLowerCase() === 'carpetas fiscales') return true;
+  const exp = stripAccentsUpper(item.expediente);
+  const juz = stripAccentsUpper(item.juzgado_sala);
+  if (exp.includes('-PE-')) return false;
+  return exp.startsWith('CF') || exp.startsWith('C.F.') || /^\d{8,}/.test(exp) || juz.includes('FISCALIA');
+}
+
 export function matchesGrupoSection(item, grupoName) {
   if (!item || item.archivado || !grupoName) return false;
-  if (String(item.grupo || '').trim().toLowerCase() === String(grupoName).trim().toLowerCase()) {
+  const target = String(grupoName).trim().toLowerCase();
+  if (String(item.grupo || '').trim().toLowerCase() === target) {
     return true;
   }
-  if (String(grupoName).trim().toUpperCase() === 'AVITRASA') {
+  if (target === 'avitrasa') {
     return isAvitrasaItem(item);
+  }
+  if (target === 'carpetas fiscales') {
+    return isCarpetaFiscalItem(item);
   }
   return false;
 }
@@ -71,18 +83,12 @@ export function detectEspecialidad(expediente = '', materia = '', juzgado = '') 
   const mat = stripAccentsUpper(materia);
   const juz = stripAccentsUpper(juzgado);
 
-  if (exp.includes('-PE-')) return 'Penal';
-
   const isLongFiscalCode = /^\d{8,}/.test(exp);
-  const isCarpetaFiscal = exp.startsWith('CF') || exp.startsWith('C.F.') || isLongFiscalCode || juz.includes('FISCALIA');
-  if (isCarpetaFiscal) {
-    return 'Carpetas Fiscales';
-  }
-
-  const isPenalByJuzgado = juz.includes('PENAL');
+  const isPenalByCode = exp.includes('-PE-') || exp.startsWith('CF') || exp.startsWith('C.F.') || isLongFiscalCode;
+  const isPenalByJuzgado = juz.includes('FISCALIA') || juz.includes('PENAL');
   const isPenalByMateria = PENAL_KEYWORDS.some((kw) => mat.includes(kw));
 
-  if (isPenalByJuzgado || isPenalByMateria) {
+  if (isPenalByCode || isPenalByJuzgado || isPenalByMateria) {
     return 'Penal';
   }
 
