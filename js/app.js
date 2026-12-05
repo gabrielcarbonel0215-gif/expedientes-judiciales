@@ -23,9 +23,11 @@ import {
   exportAsJson,
   exportAsXlsx,
   formatDateInputMask,
+  getCompletenessScore,
   getEspecialidadMeta,
   getTodayFormatted,
-  parseExcelFile
+  parseWorkbookSheets,
+  readExcelWorkbook
 } from './utils.js';
 
 const state = {
@@ -35,8 +37,10 @@ const state = {
   especialidad: 'Todas',
   filter: 'todos',
   search: '',
+  sortMode: 'completeness',
   editingId: null,
   manualSpecialtyOverride: false,
+  pendingWorkbook: null,
   pendingImportRecords: []
 };
 
@@ -110,7 +114,11 @@ const excelFileInput = document.getElementById('excelFileInput');
 const importSummary = document.getElementById('importSummary');
 const importFileName = document.getElementById('importFileName');
 const importFileCount = document.getElementById('importFileCount');
+const importSheetGroup = document.getElementById('importSheetGroup');
+const importSheetSelect = document.getElementById('importSheetSelect');
 const btnConfirmImport = document.getElementById('btnConfirmImport');
+const btnToggleSort = document.getElementById('btnToggleSort');
+const sortToggleLabel = document.getElementById('sortToggleLabel');
 
 // Clear List Modal Controls
 const clearBackdrop = document.getElementById('clearBackdrop');
@@ -141,7 +149,7 @@ function getFilteredExpedientes() {
   const scoped = getSpecialtyExpedientes();
   const query = state.search.trim().toLowerCase();
 
-  return scoped.filter((item) => {
+  const filtered = scoped.filter((item) => {
     if (state.filter === 'pendientes' && !item.pendiente) return false;
     if (state.filter === 'revisados' && !item.revisado) return false;
     if (state.filter === 'sin_revisar' && item.revisado) return false;
@@ -151,6 +159,7 @@ function getFilteredExpedientes() {
     const searchable = [
       item.expediente,
       item.especialidad,
+      item.grupo,
       item.demandante,
       item.demandado,
       item.materia,
@@ -161,6 +170,11 @@ function getFilteredExpedientes() {
 
     return searchable.includes(query);
   });
+
+  if (state.sortMode === 'completeness') {
+    return [...filtered].sort((a, b) => getCompletenessScore(b) - getCompletenessScore(a));
+  }
+  return filtered;
 }
 
 function refreshWorkspace() {
@@ -330,9 +344,12 @@ function closeExpedienteModal() {
 
 // Import Excel Modal
 function openImportModal() {
+  state.pendingWorkbook = null;
   state.pendingImportRecords = [];
   excelFileInput.value = '';
   importSummary.classList.add('hidden');
+  importSheetGroup.classList.add('hidden');
+  importSheetSelect.innerHTML = '';
   btnConfirmImport.disabled = true;
   btnConfirmImport.textContent = 'Importar';
 
@@ -341,26 +358,60 @@ function openImportModal() {
 }
 
 function closeImportModal() {
+  state.pendingWorkbook = null;
   state.pendingImportRecords = [];
   importBackdrop.classList.add('hidden');
   importModal.classList.add('hidden');
 }
 
+function updateImportSelection(sheetSelection) {
+  if (!state.pendingWorkbook) return;
+  const records = parseWorkbookSheets(state.pendingWorkbook, {
+    sheetSelection,
+    activePersonaId: state.activePersonaId
+  });
+  state.pendingImportRecords = records;
+
+  if (!records.length) {
+    importFileCount.textContent = '0 expedientes';
+    btnConfirmImport.disabled = true;
+    btnConfirmImport.textContent = 'Importar';
+    showToast('No se encontraron expedientes válidos en la hoja seleccionada');
+    return;
+  }
+
+  importFileCount.textContent =
+    records.length === 1 ? '1 expediente' : `${records.length} expedientes`;
+  btnConfirmImport.disabled = false;
+  btnConfirmImport.textContent = `Importar ${records.length} expedientes`;
+}
+
 async function handleExcelFileSelected(file) {
   if (!file) return;
   try {
-    const records = await parseExcelFile(file, state.activePersonaId);
-    if (!records.length) {
-      showToast('No se encontraron expedientes válidos en el archivo');
+    const { workbook, sheetNames } = await readExcelWorkbook(file);
+    if (!sheetNames.length) {
+      showToast('El archivo Excel no contiene hojas');
       return;
     }
-    state.pendingImportRecords = records;
+
+    state.pendingWorkbook = workbook;
     importFileName.textContent = file.name;
-    importFileCount.textContent =
-      records.length === 1 ? '1 expediente' : `${records.length} expedientes`;
+
+    if (sheetNames.length > 1) {
+      const optionsHtml = [
+        `<option value="__ALL__">Todas las pestañas (${sheetNames.length})</option>`,
+        ...sheetNames.map((name) => `<option value="${name.replace(/"/g, '&quot;')}">${name}</option>`)
+      ].join('');
+      importSheetSelect.innerHTML = optionsHtml;
+      importSheetGroup.classList.remove('hidden');
+      updateImportSelection('__ALL__');
+    } else {
+      importSheetGroup.classList.add('hidden');
+      updateImportSelection(sheetNames[0]);
+    }
+
     importSummary.classList.remove('hidden');
-    btnConfirmImport.disabled = false;
-    btnConfirmImport.textContent = `Importar ${records.length} expedientes`;
   } catch (err) {
     console.error(err);
     showToast(err.message || 'Error al leer el archivo Excel');
@@ -588,16 +639,21 @@ function bindEvents() {
   document.getElementById('btnCancelModal').addEventListener('click', closeExpedienteModal);
   modalBackdrop.addEventListener('click', closeExpedienteModal);
 
-  // Auto-detect Specialty when typing Expediente or Materia
+  // Auto-detect Specialty when typing Expediente, Materia or Juzgado
   const handleAutoDetectSpecialty = () => {
     if (state.manualSpecialtyOverride) return;
-    const detected = detectEspecialidad(fieldExpediente.value, fieldMateria.value);
+    const detected = detectEspecialidad(
+      fieldExpediente.value,
+      fieldMateria.value,
+      fieldJuzgado.value
+    );
     fieldEspecialidad.value = detected;
     updateModalSpecialtyBadge(detected);
   };
 
   fieldExpediente.addEventListener('input', handleAutoDetectSpecialty);
   fieldMateria.addEventListener('input', handleAutoDetectSpecialty);
+  fieldJuzgado.addEventListener('input', handleAutoDetectSpecialty);
 
   fieldEspecialidad.addEventListener('change', () => {
     state.manualSpecialtyOverride = true;
@@ -743,6 +799,17 @@ function bindEvents() {
   excelFileInput.addEventListener('change', (e) => {
     const file = e.target.files?.[0];
     if (file) handleExcelFileSelected(file);
+  });
+
+  importSheetSelect.addEventListener('change', (e) => {
+    updateImportSelection(e.target.value);
+  });
+
+  btnToggleSort.addEventListener('click', () => {
+    state.sortMode = state.sortMode === 'completeness' ? 'original' : 'completeness';
+    sortToggleLabel.textContent =
+      state.sortMode === 'completeness' ? 'Más completos primero' : 'Orden original';
+    refreshWorkspace();
   });
 
   btnConfirmImport.addEventListener('click', async () => {

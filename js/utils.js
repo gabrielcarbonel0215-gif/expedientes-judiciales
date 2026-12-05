@@ -1,5 +1,5 @@
 /**
- * Utilidades de formato, detección de especialidad, fechas, Excel (SheetJS) y exportación.
+ * Utilidades de formato, detección de especialidad, completitud, Excel (SheetJS) y exportación.
  */
 
 export const ESPECIALIDADES = [
@@ -16,9 +16,42 @@ export function getEspecialidadMeta(name) {
   return ESPECIALIDADES.find((e) => e.name === name) || ESPECIALIDADES[ESPECIALIDADES.length - 1];
 }
 
-export function detectEspecialidad(expediente = '', materia = '') {
-  const exp = String(expediente).toUpperCase();
-  const mat = String(materia).toUpperCase();
+function stripAccentsUpper(text) {
+  return String(text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .trim();
+}
+
+const PENAL_KEYWORDS = [
+  'ESTAFA',
+  'USURPACION',
+  'COLUSION',
+  'SECUESTRO',
+  'QUERELLA',
+  'APROPIACION',
+  'VIOLACION',
+  'ORGANIZACION CRIMINAL'
+];
+
+/**
+ * Detecta automáticamente la especialidad general leyendo la nomenclatura del expediente,
+ * la materia y el juzgado/fiscalía.
+ */
+export function detectEspecialidad(expediente = '', materia = '', juzgado = '') {
+  const exp = stripAccentsUpper(expediente);
+  const mat = stripAccentsUpper(materia);
+  const juz = stripAccentsUpper(juzgado);
+
+  const isLongFiscalCode = /^\d{8,}/.test(exp.replace(/[-.\s]/g, ''));
+  const isPenalByCode = exp.includes('-PE-') || exp.startsWith('CF') || exp.startsWith('C.F.') || isLongFiscalCode;
+  const isPenalByJuzgado = juz.includes('FISCALIA') || juz.includes('PENAL');
+  const isPenalByMateria = PENAL_KEYWORDS.some((kw) => mat.includes(kw));
+
+  if (isPenalByCode || isPenalByJuzgado || isPenalByMateria) {
+    return 'Penal';
+  }
 
   if (exp.includes('-LA-')) {
     if (mat.includes('CONTENCIOSO') || mat.includes('ADMINISTRATIV')) {
@@ -28,10 +61,29 @@ export function detectEspecialidad(expediente = '', materia = '') {
   }
   if (exp.includes('-CI-')) return 'Civil';
   if (exp.includes('-FC-') || exp.includes('-FT-') || exp.includes('-FA-')) return 'Familia';
-  if (exp.includes('-PE-')) return 'Penal';
   if (exp.includes('-CA-')) return 'Contencioso Adm.';
   if (exp.includes('-DC-') || exp.includes('-CO-')) return 'Constitucional';
   return 'Otros';
+}
+
+const COMPLETENESS_FIELDS = [
+  'expediente',
+  'materia',
+  'juzgado_sala',
+  'especialista_legal',
+  'demandante',
+  'demandado',
+  'ultima_resolucion'
+];
+
+export function getCompletenessScore(item) {
+  let score = 0;
+  for (const field of COMPLETENESS_FIELDS) {
+    if (String(item?.[field] ?? '').trim() !== '') {
+      score += 1;
+    }
+  }
+  return score;
 }
 
 export function getTodayFormatted() {
@@ -74,33 +126,67 @@ export function generateId() {
 }
 
 /* =========================================================
-   LECTURA Y MAPEO DE EXCEL (SheetJS)
+   LECTURA Y MAPEO FLEXIBLE DE EXCEL (SheetJS)
    ========================================================= */
 function normalizeHeader(text) {
   return String(text || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/[/_-]+/g, ' ')
+    .replace(/[/_°.\-]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
 const HEADER_ALIASES = {
+  // Expediente
   'expediente': 'expediente',
   'n expediente': 'expediente',
+  'no expediente': 'expediente',
   'numero de expediente': 'expediente',
+  'carpeta fiscal': 'expediente',
+  'codigo': 'expediente',
+
+  // Materia
   'materia': 'materia',
+  'delito': 'materia',
+  'proceso': 'materia',
+
+  // Juzgado / Sala / Fiscalía
   'juzgado sala': 'juzgado_sala',
+  'juzgado sala fiscalia': 'juzgado_sala',
   'juzgado': 'juzgado_sala',
   'sala': 'juzgado_sala',
+  'juez': 'juzgado_sala',
+  'fiscalia': 'juzgado_sala',
+  'dependencia': 'juzgado_sala',
+  'organo jurisdiccional': 'juzgado_sala',
+
+  // Especialista / Fiscal
   'especialista legal': 'especialista_legal',
+  'especialista fiscal': 'especialista_legal',
   'especialista': 'especialista_legal',
+  'fiscal': 'especialista_legal',
+
+  // Demandante / Agraviado
   'demandante': 'demandante',
+  'demandante agraviado': 'demandante',
+  'agraviado': 'demandante',
+  'denunciante': 'demandante',
+
+  // Demandado / Imputado
   'demandado': 'demandado',
+  'demandado imputado': 'demandado',
+  'imputado': 'demandado',
+  'denunciado': 'demandado',
+  'investigado': 'demandado',
+
+  // Teléfono
   'telefono demandante': 'telefono_demandante',
   'telefono': 'telefono_demandante',
   'celular': 'telefono_demandante',
+
+  // Estados y seguimiento
   'revisado': 'revisado',
   'pendiente': 'pendiente',
   'fecha de revision': 'fecha_revision',
@@ -157,22 +243,23 @@ export function parseExcelDate(value) {
   return str;
 }
 
-export async function parseExcelFile(file, activePersonaId) {
+export async function readExcelWorkbook(file) {
   if (!window.XLSX) {
     throw new Error('La librería SheetJS (xlsx) no está disponible.');
   }
-
   const buffer = await file.arrayBuffer();
   const workbook = window.XLSX.read(buffer, { type: 'array', cellDates: false });
-  const firstSheetName = workbook.SheetNames[0];
-  if (!firstSheetName) return [];
+  return {
+    workbook,
+    sheetNames: workbook.SheetNames || []
+  };
+}
 
-  const sheet = workbook.Sheets[firstSheetName];
+function parseSingleWorksheet(sheet, sheetName, { activePersonaId, includeGrupo }) {
   const colsMeta = sheet['!cols'] || [];
   const rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
   if (!rows.length) return [];
 
-  // Encontrar la primera fila que contenga al menos una cabecera reconocida
   let headerRowIdx = -1;
   let colMap = {};
 
@@ -200,7 +287,17 @@ export async function parseExcelFile(file, activePersonaId) {
   }
 
   if (headerRowIdx === -1) {
-    throw new Error('No se encontraron las columnas esperadas (ej. Expediente, Materia, Demandante).');
+    return [];
+  }
+
+  // Si Demandante está mapeado y la columna inmediatamente siguiente no tiene encabezado, mapearla como Demandado
+  if (colMap.demandante !== undefined && colMap.demandado === undefined) {
+    const nextColIdx = colMap.demandante + 1;
+    const headerRow = rows[headerRowIdx];
+    const nextHeader = normalizeHeader(headerRow[nextColIdx]);
+    if (!nextHeader && !colsMeta[nextColIdx]?.hidden) {
+      colMap.demandado = nextColIdx;
+    }
   }
 
   const imported = [];
@@ -216,17 +313,19 @@ export async function parseExcelFile(file, activePersonaId) {
     const expediente = String(getVal('expediente') ?? '').trim();
     const demandante = String(getVal('demandante') ?? '').trim();
 
-    // Ignorar filas completamente vacías (sin expediente ni demandante)
     if (!expediente && !demandante) continue;
 
     const materia = String(getVal('materia') ?? '').trim();
+    const juzgado_sala = String(getVal('juzgado_sala') ?? '').trim();
+
     imported.push({
       id: generateId(),
       encargado: activePersonaId || 'gabriel',
+      grupo: includeGrupo ? sheetName : '',
       expediente,
-      especialidad: detectEspecialidad(expediente, materia),
+      especialidad: detectEspecialidad(expediente, materia, juzgado_sala),
       materia,
-      juzgado_sala: String(getVal('juzgado_sala') ?? '').trim(),
+      juzgado_sala,
       especialista_legal: String(getVal('especialista_legal') ?? '').trim(),
       demandante,
       demandado: String(getVal('demandado') ?? '').trim(),
@@ -243,12 +342,31 @@ export async function parseExcelFile(file, activePersonaId) {
   return imported;
 }
 
+export function parseWorkbookSheets(workbook, { sheetSelection = '__ALL__', activePersonaId }) {
+  const sheetNames = workbook.SheetNames || [];
+  const hasMultipleSheets = sheetNames.length > 1;
+  const targetNames = sheetSelection === '__ALL__' ? sheetNames : [sheetSelection];
+
+  let allRecords = [];
+  for (const name of targetNames) {
+    const sheet = workbook.Sheets[name];
+    if (!sheet) continue;
+    const records = parseSingleWorksheet(sheet, name, {
+      activePersonaId,
+      includeGrupo: hasMultipleSheets
+    });
+    allRecords = allRecords.concat(records);
+  }
+  return allRecords;
+}
+
 /* =========================================================
    EXPORTACIÓN (XLSX, CSV, JSON)
    ========================================================= */
 const EXPORT_FIELDS = [
   'expediente',
   'especialidad',
+  'grupo',
   'materia',
   'juzgado_sala',
   'especialista_legal',
@@ -271,6 +389,7 @@ export function exportAsXlsx(records) {
   const rows = records.map((item) => ({
     'Expediente': item.expediente || '',
     'Especialidad': item.especialidad || '',
+    'Carpeta / Hoja': item.grupo || '',
     'Materia': item.materia || '',
     'Juzgado / Sala': item.juzgado_sala || '',
     'Especialista Legal': item.especialista_legal || '',

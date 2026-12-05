@@ -204,11 +204,22 @@
             </button>
           </div>
 
-          <div class="segmented-control" role="tablist" aria-label="Filtrar por estado">
-            <button type="button" class="segment-btn active" data-filter="todos" role="tab" aria-selected="true">Todos</button>
-            <button type="button" class="segment-btn" data-filter="pendientes" role="tab" aria-selected="false">Pendientes</button>
-            <button type="button" class="segment-btn" data-filter="revisados" role="tab" aria-selected="false">Revisados</button>
-            <button type="button" class="segment-btn" data-filter="sin_revisar" role="tab" aria-selected="false">Sin revisar</button>
+          <div class="toolbar-controls">
+            <div class="segmented-control" role="tablist" aria-label="Filtrar por estado">
+              <button type="button" class="segment-btn active" data-filter="todos" role="tab" aria-selected="true">Todos</button>
+              <button type="button" class="segment-btn" data-filter="pendientes" role="tab" aria-selected="false">Pendientes</button>
+              <button type="button" class="segment-btn" data-filter="revisados" role="tab" aria-selected="false">Revisados</button>
+              <button type="button" class="segment-btn" data-filter="sin_revisar" role="tab" aria-selected="false">Sin revisar</button>
+            </div>
+
+            <button type="button" class="btn-sort-toggle" id="btnToggleSort" title="Cambiar orden de la tabla">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="6" y1="12" x2="18" y2="12"></line>
+                <line x1="9" y1="18" x2="15" y2="18"></line>
+              </svg>
+              <span id="sortToggleLabel">Más completos primero</span>
+            </button>
           </div>
         </section>
 
@@ -492,6 +503,11 @@
         <div class="import-file-badge">
           <span class="import-file-name" id="importFileName"></span>
           <span class="import-file-count" id="importFileCount"></span>
+        </div>
+
+        <div class="import-sheet-box hidden" id="importSheetGroup">
+          <label for="importSheetSelect">Pestaña / Hoja del Excel</label>
+          <select id="importSheetSelect"></select>
         </div>
 
         <div class="import-options">

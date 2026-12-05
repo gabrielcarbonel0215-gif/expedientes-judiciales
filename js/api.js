@@ -63,15 +63,19 @@ export function createPersona({ nombre, rol }) {
 function normalizeRecord(raw) {
   const expediente = String(raw.expediente ?? '').trim();
   const materia = String(raw.materia ?? '').trim();
-  const especialidad = String(raw.especialidad ?? '').trim() || detectEspecialidad(expediente, materia);
+  const juzgado_sala = String(raw.juzgado_sala ?? '').trim();
+  const especialidad =
+    String(raw.especialidad ?? '').trim() ||
+    detectEspecialidad(expediente, materia, juzgado_sala);
 
   return {
     id: raw.id ? String(raw.id) : generateId(),
     encargado: String(raw.encargado ?? '').trim() || 'gabriel',
+    grupo: String(raw.grupo ?? '').trim(),
     expediente,
     especialidad,
     materia,
-    juzgado_sala: String(raw.juzgado_sala ?? '').trim(),
+    juzgado_sala,
     especialista_legal: String(raw.especialista_legal ?? '').trim(),
     demandante: String(raw.demandante ?? '').trim(),
     demandado: String(raw.demandado ?? '').trim(),

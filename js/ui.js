@@ -183,6 +183,7 @@ export function renderExpedientes(items, { hasAnyInPersona = true } = {}) {
             <div class="cell-exp-code">${escapeHtml(item.expediente)}</div>
             <div class="tags-row">
               ${renderSpecialtyChip(item.especialidad)}
+              ${item.grupo ? `<span class="grupo-tag">${escapeHtml(item.grupo)}</span>` : ''}
               ${item.materia ? `<span class="materia-tag">${escapeHtml(item.materia)}</span>` : ''}
             </div>
           </td>
@@ -231,6 +232,7 @@ export function renderExpedientes(items, { hasAnyInPersona = true } = {}) {
               <div class="cell-primary">${escapeHtml(item.expediente)}</div>
               <div class="tags-row">
                 ${renderSpecialtyChip(item.especialidad)}
+                ${item.grupo ? `<span class="grupo-tag">${escapeHtml(item.grupo)}</span>` : ''}
                 ${item.materia ? `<span class="materia-tag">${escapeHtml(item.materia)}</span>` : ''}
               </div>
             </div>
