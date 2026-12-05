@@ -14,7 +14,7 @@ import {
   syncWithCloud,
   updateExpediente,
   updatePersonaAvatar
-} from './api.js?v=20261205-14';
+} from './api.js?v=20261205-15';
 import {
   AVATAR_EMOJIS,
   AVATAR_GRADIENTS,
@@ -25,7 +25,7 @@ import {
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261205-14';
+} from './ui.js?v=20261205-15';
 import {
   buildWhatsAppUrl,
   detectEspecialidad,
@@ -36,17 +36,15 @@ import {
   matchesGrupoSection,
   parseWorkbookSheets,
   readExcelWorkbook
-} from './utils.js?v=20261205-14';
+} from './utils.js?v=20261205-15';
 
 // PIN de seguridad para eliminar perfiles de encargado desde la pantalla inicial
 const DELETE_PROFILE_PIN = '1234';
 
-// Contraseñas de Modo Editor por perfil (insensible a mayúsculas; personalizable)
-const DEFAULT_EDITOR_PIN = '1234';
+// Contraseñas de Modo Editor por perfil (insensible a mayúsculas; vacío = sin contraseña)
+const DEFAULT_EDITOR_PIN = '';
 const EDITOR_PINS_BY_PERSONA = {
-  adriana: '1432',
-  gabriel: '1234',
-  natalia: '1234'
+  adriana: '1432'
 };
 
 const EDITOR_SESSION_KEY = 'expedientes_editor_unlocked_v1';
@@ -1368,6 +1366,15 @@ function bindEvents() {
 
   btnModeEdit.addEventListener('click', () => {
     if (state.editorMode) return;
+    const persona = state.personas.find((p) => p.id === state.activePersonaId);
+    const expectedPin = getEditorPinForPersona(persona);
+    if (!expectedPin) {
+      state.editorMode = true;
+      setEditorUnlockedInSession(state.activePersonaId);
+      refreshWorkspace();
+      showToast('Modo Editor activado');
+      return;
+    }
     openEditorPinModal();
   });
 
