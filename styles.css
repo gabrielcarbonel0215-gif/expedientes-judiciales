@@ -1536,13 +1536,6 @@ button {
   margin-top: 10px;
 }
 
-.studio-access-subtitle {
-  margin: 0 0 12px;
-  font-size: 0.85rem;
-  color: var(--text-secondary);
-  line-height: 1.45;
-}
-
 .delete-pin-card {
   margin-top: 12px;
 }

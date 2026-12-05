@@ -158,14 +158,6 @@ const btnToggleApiKey = document.getElementById('btnToggleApiKey');
 const btnDisconnectCloud = document.getElementById('btnDisconnectCloud');
 const btnSaveCloudConfig = document.getElementById('btnSaveCloudConfig');
 
-// Studio Access Modal Controls (sin enlace mágico)
-const studioAccessBackdrop = document.getElementById('studioAccessBackdrop');
-const studioAccessModal = document.getElementById('studioAccessModal');
-const studioAccessForm = document.getElementById('studioAccessForm');
-const studioAccessKey = document.getElementById('studio_access_key');
-const studioAccessError = document.getElementById('studioAccessError');
-const btnSubmitStudioAccess = document.getElementById('btnSubmitStudioAccess');
-
 // Delete Persona Modal Controls
 const deletePersonaBackdrop = document.getElementById('deletePersonaBackdrop');
 const deletePersonaModal = document.getElementById('deletePersonaModal');
@@ -315,7 +307,6 @@ function closeAllModalsSilently() {
   if (!importModal.classList.contains('hidden')) closeImportModal(true);
   if (!clearListModal.classList.contains('hidden')) closeClearModal(true);
   if (!cloudModal.classList.contains('hidden')) closeCloudModal(true);
-  if (!studioAccessModal.classList.contains('hidden')) closeStudioAccessModal(true);
   if (!deletePersonaModal.classList.contains('hidden')) closeDeletePersonaModal(true);
 }
 
@@ -345,22 +336,6 @@ function closeCloudModal(silent = false) {
   cloudBackdrop.classList.add('hidden');
   cloudModal.classList.add('hidden');
   if (!silent) popModalHistory('cloud');
-}
-
-function openStudioAccessModal() {
-  studioAccessForm.reset();
-  studioAccessError.classList.add('hidden');
-  studioAccessKey.classList.remove('is-shaking');
-  studioAccessBackdrop.classList.remove('hidden');
-  studioAccessModal.classList.remove('hidden');
-  pushModalHistory('studioAccess');
-  setTimeout(() => studioAccessKey.focus(), 20);
-}
-
-function closeStudioAccessModal(silent = false) {
-  studioAccessBackdrop.classList.add('hidden');
-  studioAccessModal.classList.add('hidden');
-  if (!silent) popModalHistory('studioAccess');
 }
 
 function openDeletePersonaModal(personaId, personaName) {
@@ -843,21 +818,9 @@ async function loadData() {
     window.history.replaceState({ view: 'welcome' }, '', '#/');
   }
 
-  // 2. Si no hay clave guardada ni enlace mágico, solicitar clave de acceso del estudio
-  if (!isCloudMode()) {
-    let dismissedLocal = false;
-    try {
-      dismissedLocal = sessionStorage.getItem('expedientes_local_dismissed') === '1';
-    } catch {
-      dismissedLocal = false;
-    }
-    if (!dismissedLocal) {
-      openStudioAccessModal();
-    }
-    return;
-  }
+  // 2. Sincronización automática en segundo plano con Cloudflare Worker + D1
+  if (!isCloudMode()) return;
 
-  // 3. Sincronización automática en segundo plano con Cloudflare Worker + D1
   const showInitialBar = state.expedientes.length === 0 && Boolean(state.activePersonaId);
   if (showInitialBar) loadingBar.classList.remove('hidden');
 
@@ -868,8 +831,7 @@ async function loadData() {
     refreshActiveView();
 
     if (res.error && (res.error.status === 401 || res.error.status === 403)) {
-      showToast('Clave inválida: ingresa nuevamente la clave del estudio');
-      openStudioAccessModal();
+      showToast('API Key inválida: revisa la Configuración de Nube');
     } else if (magicKey && res.synced) {
       showToast('Conectado automáticamente al estudio');
     }
@@ -965,52 +927,6 @@ function bindEvents() {
       showToast('Enlace copiado, compártelo solo con tu equipo');
     } catch {
       showToast('No se pudo copiar el enlace al portapapeles');
-    }
-  });
-
-  // Studio Access Modal Flow
-  document.getElementById('btnCloseStudioAccessModal').addEventListener('click', () => closeStudioAccessModal());
-  studioAccessBackdrop.addEventListener('click', () => closeStudioAccessModal());
-  document.getElementById('btnUseLocalOnly').addEventListener('click', () => {
-    try {
-      sessionStorage.setItem('expedientes_local_dismissed', '1');
-    } catch {
-      // Ignorar si sessionStorage no está disponible
-    }
-    closeStudioAccessModal();
-  });
-
-  studioAccessForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const keyVal = studioAccessKey.value.trim();
-    if (!keyVal) return;
-
-    studioAccessError.classList.add('hidden');
-    btnSubmitStudioAccess.disabled = true;
-    btnSubmitStudioAccess.textContent = 'Conectando...';
-    try {
-      const res = await testAndSaveCloudConfig({
-        workerUrl: DEFAULT_WORKER_URL,
-        apiKey: keyVal
-      });
-      state.personas = fetchPersonas();
-      state.expedientes = res.records;
-      refreshActiveView();
-      closeStudioAccessModal();
-      showToast(`Conectado al estudio (${res.records.length} expedientes)`);
-    } catch (err) {
-      console.error(err);
-      studioAccessError.textContent =
-        err?.status === 401 || err?.status === 403
-          ? 'Clave incorrecta. Verifica con tu equipo.'
-          : err?.message || 'No se pudo conectar con la nube';
-      studioAccessError.classList.remove('hidden');
-      triggerInputShake(studioAccessKey);
-      studioAccessKey.focus();
-      studioAccessKey.select();
-    } finally {
-      btnSubmitStudioAccess.disabled = false;
-      btnSubmitStudioAccess.textContent = 'Ingresar';
     }
   });
 
@@ -1367,7 +1283,6 @@ function bindEvents() {
       if (!importModal.classList.contains('hidden')) closeImportModal();
       if (!clearListModal.classList.contains('hidden')) closeClearModal();
       if (!cloudModal.classList.contains('hidden')) closeCloudModal();
-      if (!studioAccessModal.classList.contains('hidden')) closeStudioAccessModal();
       if (!deletePersonaModal.classList.contains('hidden')) closeDeletePersonaModal();
     }
   });

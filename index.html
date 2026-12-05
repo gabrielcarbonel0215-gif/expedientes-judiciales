@@ -672,41 +672,6 @@
     </form>
   </div>
 
-  <!-- 7. Modal: Acceso rápido del estudio (sin enlace mágico) -->
-  <div class="backdrop hidden" id="studioAccessBackdrop" aria-hidden="true"></div>
-  <div class="mini-modal cloud-modal hidden" id="studioAccessModal" role="dialog" aria-modal="true" aria-labelledby="studioAccessTitle">
-    <div class="mini-modal-header">
-      <h2 id="studioAccessTitle">Clave de acceso del estudio</h2>
-      <button type="button" class="btn-icon-close" id="btnCloseStudioAccessModal" aria-label="Cerrar">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
-    </div>
-    <form id="studioAccessForm" class="mini-modal-body">
-      <p class="studio-access-subtitle">Ingresa la clave compartida del estudio para sincronizar tus expedientes en tiempo real.</p>
-      <div class="settings-card">
-        <div class="field-item">
-          <label for="studio_access_key">Clave de acceso <span class="req">*</span></label>
-          <input
-            type="password"
-            id="studio_access_key"
-            name="studioKey"
-            placeholder="Ingresa la clave del estudio"
-            autocomplete="off"
-            required
-          />
-          <p class="field-error hidden" id="studioAccessError">Clave incorrecta. Verifica con tu equipo.</p>
-        </div>
-      </div>
-      <div class="mini-modal-footer cloud-modal-footer">
-        <button type="button" class="btn-ghost" id="btnUseLocalOnly">Usar en modo local</button>
-        <button type="submit" class="btn-primary" id="btnSubmitStudioAccess">Ingresar</button>
-      </div>
-    </form>
-  </div>
-
   <!-- 8. Modal: Confirmar Eliminar Perfil con PIN -->
   <div class="backdrop hidden" id="deletePersonaBackdrop" aria-hidden="true"></div>
   <div class="mini-modal hidden" id="deletePersonaModal" role="dialog" aria-modal="true" aria-labelledby="deletePersonaTitle">
