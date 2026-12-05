@@ -2,7 +2,7 @@ import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getEspecialidadMeta } fro
 
 export function renderPersonasGrid(personas, allExpedientes) {
   const grid = document.getElementById('personasGrid');
-  grid.innerHTML = personas
+  const cardsHtml = personas
     .map((p) => {
       const count = allExpedientes.filter((e) => e.encargado === p.id).length;
       const initial = (p.nombre || 'G').trim().charAt(0).toUpperCase();
@@ -11,13 +11,26 @@ export function renderPersonasGrid(personas, allExpedientes) {
       return `
         <button type="button" class="persona-card" data-persona-id="${escapeHtml(p.id)}">
           <div class="persona-avatar">${escapeHtml(initial)}</div>
-          <h2 class="persona-name">${escapeHtml(p.nombre)}</h2>
-          <p class="persona-role">${escapeHtml(p.rol || 'Encargado de procesos')}</p>
+          <h3 class="persona-name">${escapeHtml(p.nombre)}</h3>
           <span class="persona-count-pill">${label}</span>
         </button>
       `;
     })
     .join('');
+
+  const addCardHtml = `
+    <button type="button" class="persona-card" id="btnOpenAddPersona">
+      <div class="persona-avatar persona-avatar-add" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </div>
+      <span class="persona-name persona-name-add">Agregar persona</span>
+    </button>
+  `;
+
+  grid.innerHTML = cardsHtml + addCardHtml;
 }
 
 export function renderSidebar(personaExpedientes, activeEspecialidad) {

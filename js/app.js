@@ -423,8 +423,12 @@ async function loadData() {
 }
 
 function bindEvents() {
-  // Welcome Screen: Select Persona
+  // Welcome Screen: Select Persona or Add Persona
   personasGrid.addEventListener('click', (e) => {
+    if (e.target.closest('#btnOpenAddPersona')) {
+      openAddPersonaModal();
+      return;
+    }
     const card = e.target.closest('[data-persona-id]');
     if (card) {
       enterWorkspace(card.dataset.personaId);
@@ -432,7 +436,6 @@ function bindEvents() {
   });
 
   // Add Persona Flow
-  document.getElementById('btnOpenAddPersona').addEventListener('click', openAddPersonaModal);
   document.getElementById('btnClosePersonaModal').addEventListener('click', closeAddPersonaModal);
   document.getElementById('btnCancelPersonaModal').addEventListener('click', closeAddPersonaModal);
   personaBackdrop.addEventListener('click', closeAddPersonaModal);

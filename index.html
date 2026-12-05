@@ -11,31 +11,13 @@
   <!-- 1. Pantalla de Inicio: Selector de Personas -->
   <section class="welcome-screen" id="welcomeScreen" aria-label="Selector de encargado">
     <div class="welcome-container">
-      <div class="welcome-header">
-        <div class="welcome-logo" aria-hidden="true">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-            <polyline points="14 2 14 8 20 8"></polyline>
-            <line x1="16" y1="13" x2="8" y2="13"></line>
-            <line x1="16" y1="17" x2="8" y2="17"></line>
-          </svg>
-        </div>
+      <header class="welcome-header">
+        <div class="welcome-heading-glow" aria-hidden="true"></div>
         <h1 class="welcome-title">¿Quién gestiona hoy?</h1>
-        <p class="welcome-subtitle">Selecciona un encargado para acceder a sus expedientes judiciales</p>
-      </div>
+      </header>
 
       <div class="personas-grid" id="personasGrid">
-        <!-- Rendered by JS -->
-      </div>
-
-      <div class="welcome-actions">
-        <button type="button" class="btn-add-persona" id="btnOpenAddPersona">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-          <span>Agregar persona</span>
-        </button>
+        <!-- Rendered by JS (personas + tarjeta Agregar persona) -->
       </div>
     </div>
   </section>
