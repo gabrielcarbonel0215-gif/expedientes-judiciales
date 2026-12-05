@@ -147,15 +147,28 @@ export function renderKpis(scopedItems) {
   document.getElementById('kpiSinRevisar').textContent = sinRevisar;
 }
 
-export function renderExpedientes(items) {
+export function renderExpedientes(items, { hasAnyInPersona = true } = {}) {
   const tableBody = document.getElementById('tableBody');
   const mobileCards = document.getElementById('mobileCards');
   const emptyState = document.getElementById('emptyState');
+  const emptyTitle = document.getElementById('emptyStateTitle');
+  const emptyText = document.getElementById('emptyStateText');
+  const emptyActions = document.getElementById('emptyStateActions');
 
   if (!items.length) {
     tableBody.innerHTML = '';
     mobileCards.innerHTML = '';
     emptyState.classList.remove('hidden');
+
+    if (hasAnyInPersona) {
+      emptyTitle.textContent = 'No se encontraron expedientes';
+      emptyText.textContent = 'Prueba con otra búsqueda o cambia el filtro de estado.';
+      emptyActions.classList.add('hidden');
+    } else {
+      emptyTitle.textContent = 'No hay expedientes registrados';
+      emptyText.textContent = 'Importa tu archivo de Excel o crea un nuevo expediente para comenzar.';
+      emptyActions.classList.remove('hidden');
+    }
     return;
   }
 

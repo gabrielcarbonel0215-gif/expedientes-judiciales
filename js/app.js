@@ -1,4 +1,6 @@
 import {
+  bulkImportExpedientes,
+  clearExpedientesForPersona,
   createExpediente,
   createPersona,
   deleteExpediente,
@@ -19,9 +21,11 @@ import {
   detectEspecialidad,
   exportAsCsv,
   exportAsJson,
+  exportAsXlsx,
   formatDateInputMask,
   getEspecialidadMeta,
-  getTodayFormatted
+  getTodayFormatted,
+  parseExcelFile
 } from './utils.js';
 
 const state = {
@@ -32,7 +36,8 @@ const state = {
   filter: 'todos',
   search: '',
   editingId: null,
-  manualSpecialtyOverride: false
+  manualSpecialtyOverride: false,
+  pendingImportRecords: []
 };
 
 // Views
@@ -97,6 +102,21 @@ const deleteConfirm = document.getElementById('deleteConfirm');
 const btnCancelDelete = document.getElementById('btnCancelDelete');
 const btnConfirmDelete = document.getElementById('btnConfirmDelete');
 
+// Import Excel Modal Controls
+const importBackdrop = document.getElementById('importBackdrop');
+const importModal = document.getElementById('importModal');
+const dropZone = document.getElementById('dropZone');
+const excelFileInput = document.getElementById('excelFileInput');
+const importSummary = document.getElementById('importSummary');
+const importFileName = document.getElementById('importFileName');
+const importFileCount = document.getElementById('importFileCount');
+const btnConfirmImport = document.getElementById('btnConfirmImport');
+
+// Clear List Modal Controls
+const clearBackdrop = document.getElementById('clearBackdrop');
+const clearListModal = document.getElementById('clearListModal');
+const clearModalText = document.getElementById('clearModalText');
+
 function initSyncBadge() {
   if (isGoogleSheetsMode()) {
     syncStatus.classList.add('is-sheets');
@@ -157,7 +177,9 @@ function refreshWorkspace() {
 
   renderSidebar(personaItems, state.especialidad);
   renderKpis(specialtyItems);
-  renderExpedientes(getFilteredExpedientes());
+  renderExpedientes(getFilteredExpedientes(), {
+    hasAnyInPersona: personaItems.length > 0
+  });
 }
 
 function enterWorkspace(personaId) {
@@ -304,6 +326,63 @@ function closeExpedienteModal() {
   modalBackdrop.classList.add('hidden');
   expedienteModal.classList.add('hidden');
   resetDeleteConfirmation();
+}
+
+// Import Excel Modal
+function openImportModal() {
+  state.pendingImportRecords = [];
+  excelFileInput.value = '';
+  importSummary.classList.add('hidden');
+  btnConfirmImport.disabled = true;
+  btnConfirmImport.textContent = 'Importar';
+
+  importBackdrop.classList.remove('hidden');
+  importModal.classList.remove('hidden');
+}
+
+function closeImportModal() {
+  state.pendingImportRecords = [];
+  importBackdrop.classList.add('hidden');
+  importModal.classList.add('hidden');
+}
+
+async function handleExcelFileSelected(file) {
+  if (!file) return;
+  try {
+    const records = await parseExcelFile(file, state.activePersonaId);
+    if (!records.length) {
+      showToast('No se encontraron expedientes válidos en el archivo');
+      return;
+    }
+    state.pendingImportRecords = records;
+    importFileName.textContent = file.name;
+    importFileCount.textContent =
+      records.length === 1 ? '1 expediente' : `${records.length} expedientes`;
+    importSummary.classList.remove('hidden');
+    btnConfirmImport.disabled = false;
+    btnConfirmImport.textContent = `Importar ${records.length} expedientes`;
+  } catch (err) {
+    console.error(err);
+    showToast(err.message || 'Error al leer el archivo Excel');
+  }
+}
+
+// Clear List Modal
+function openClearModal() {
+  const personaItems = getPersonaExpedientes();
+  if (!personaItems.length) {
+    showToast('La lista ya está vacía');
+    return;
+  }
+  const persona = state.personas.find((p) => p.id === state.activePersonaId);
+  clearModalText.textContent = `¿Seguro que deseas vaciar los ${personaItems.length} expedientes de ${persona ? persona.nombre : 'esta lista'}? Podrás volver a cargar un archivo Excel cuando quieras.`;
+  clearBackdrop.classList.remove('hidden');
+  clearListModal.classList.remove('hidden');
+}
+
+function closeClearModal() {
+  clearBackdrop.classList.add('hidden');
+  clearListModal.classList.add('hidden');
 }
 
 // Inline Table/Card Actions
@@ -617,6 +696,11 @@ function bindEvents() {
   });
 
   // Exports (exporta los expedientes del encargado activo)
+  document.getElementById('btnExportXlsx').addEventListener('click', () => {
+    exportAsXlsx(getPersonaExpedientes());
+    showToast('Archivo Excel (.xlsx) descargado');
+  });
+
   document.getElementById('btnExportJson').addEventListener('click', () => {
     exportAsJson(getPersonaExpedientes());
     showToast('Respaldo JSON descargado');
@@ -625,6 +709,86 @@ function bindEvents() {
   document.getElementById('btnExportCsv').addEventListener('click', () => {
     exportAsCsv(getPersonaExpedientes());
     showToast('Archivo CSV descargado');
+  });
+
+  // Import Excel Triggers
+  document.getElementById('btnImportExcel').addEventListener('click', openImportModal);
+  document.getElementById('btnEmptyImport').addEventListener('click', openImportModal);
+  document.getElementById('btnEmptyNew').addEventListener('click', openCreateModal);
+  document.getElementById('btnCloseImportModal').addEventListener('click', closeImportModal);
+  document.getElementById('btnCancelImportModal').addEventListener('click', closeImportModal);
+  importBackdrop.addEventListener('click', closeImportModal);
+
+  dropZone.addEventListener('click', () => excelFileInput.click());
+  dropZone.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      excelFileInput.click();
+    }
+  });
+  dropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropZone.classList.add('is-dragover');
+  });
+  dropZone.addEventListener('dragleave', () => {
+    dropZone.classList.remove('is-dragover');
+  });
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('is-dragover');
+    const file = e.dataTransfer?.files?.[0];
+    if (file) handleExcelFileSelected(file);
+  });
+
+  excelFileInput.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (file) handleExcelFileSelected(file);
+  });
+
+  btnConfirmImport.addEventListener('click', async () => {
+    if (!state.pendingImportRecords.length) return;
+    const mode = document.querySelector('input[name="importMode"]:checked')?.value || 'merge';
+    const count = state.pendingImportRecords.length;
+
+    btnConfirmImport.disabled = true;
+    btnConfirmImport.textContent = 'Importando...';
+    try {
+      state.expedientes = await bulkImportExpedientes(state.pendingImportRecords, {
+        personaId: state.activePersonaId || 'gabriel',
+        mode
+      });
+      refreshWorkspace();
+      closeImportModal();
+      showToast(
+        count === 1
+          ? 'Se importó 1 expediente correctamente'
+          : `Se importaron ${count} expedientes correctamente`
+      );
+    } catch (err) {
+      console.error(err);
+      showToast('Error al importar expedientes');
+      btnConfirmImport.disabled = false;
+      btnConfirmImport.textContent = `Importar ${count} expedientes`;
+    }
+  });
+
+  // Clear List Triggers
+  document.getElementById('btnClearList').addEventListener('click', openClearModal);
+  document.getElementById('btnCloseClearModal').addEventListener('click', closeClearModal);
+  document.getElementById('btnCancelClearModal').addEventListener('click', closeClearModal);
+  clearBackdrop.addEventListener('click', closeClearModal);
+
+  document.getElementById('btnConfirmClearList').addEventListener('click', async () => {
+    try {
+      state.expedientes = await clearExpedientesForPersona(state.activePersonaId || 'gabriel');
+      state.especialidad = 'Todas';
+      refreshWorkspace();
+      closeClearModal();
+      showToast('Lista vaciada correctamente');
+    } catch (err) {
+      console.error(err);
+      showToast('Error al vaciar la lista');
+    }
   });
 
   // Table & Mobile Card interactions
@@ -636,6 +800,8 @@ function bindEvents() {
     if (e.key === 'Escape') {
       if (!expedienteModal.classList.contains('hidden')) closeExpedienteModal();
       if (!addPersonaModal.classList.contains('hidden')) closeAddPersonaModal();
+      if (!importModal.classList.contains('hidden')) closeImportModal();
+      if (!clearListModal.classList.contains('hidden')) closeClearModal();
     }
   });
 }

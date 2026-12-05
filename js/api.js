@@ -17,99 +17,6 @@ const DEFAULT_PERSONAS = [
   }
 ];
 
-const SAMPLE_EXPEDIENTES = [
-  {
-    id: 'exp-sample-1',
-    encargado: 'gabriel',
-    expediente: '00011-2023-0-0102-JR-LA-02',
-    especialidad: 'Laboral',
-    materia: 'DERECHOS LABORALES',
-    juzgado_sala: '2° SALA LABORAL',
-    especialista_legal: 'Dra. Patricia Mendoza',
-    demandante: 'Carlos Alberto Quispe Rojas',
-    demandado: 'Municipalidad Provincial de Chachapoyas',
-    telefono_demandante: '987654321',
-    revisado: true,
-    pendiente: false,
-    fecha_revision: '04/12/2026',
-    ultima_resolucion: 'Res. 16',
-    fecha_ultima: '28/11/2026',
-    notas: 'Sentencia de vista confirmada. Pendiente notificación de liquidación de devengados.'
-  },
-  {
-    id: 'exp-sample-2',
-    encargado: 'gabriel',
-    expediente: '00452-2024-0-0101-JR-LA-01',
-    especialidad: 'Laboral',
-    materia: 'REPOSICION',
-    juzgado_sala: 'JUZGADO MIXTO - Sede de Condorcanqui',
-    especialista_legal: 'Abg. Luis Fernando Vega',
-    demandante: 'María Elena Chávez Tuesta',
-    demandado: 'Gobierno Regional de Amazonas',
-    telefono_demandante: '942118765',
-    revisado: false,
-    pendiente: true,
-    fecha_revision: '',
-    ultima_resolucion: 'Res. 08',
-    fecha_ultima: '02/12/2026',
-    notas: 'Programada audiencia de vista de la causa. Presentar escrito de alegatos.'
-  },
-  {
-    id: 'exp-sample-3',
-    encargado: 'gabriel',
-    expediente: '00189-2025-0-0101-JP-FC-01',
-    especialidad: 'Familia',
-    materia: 'ALIMENTOS',
-    juzgado_sala: '1° JUZGADO DE PAZ LETRADO',
-    especialista_legal: 'Abg. Sofía Torres Díaz',
-    demandante: 'Lucía Fernanda Gómez Mori',
-    demandado: 'Jorge Luis Paredes Cruz',
-    telefono_demandante: '956332190',
-    revisado: true,
-    pendiente: true,
-    fecha_revision: '03/12/2026',
-    ultima_resolucion: 'Res. 12',
-    fecha_ultima: '01/12/2026',
-    notas: 'Oficiar al banco para retención judicial del 35% de haberes.'
-  },
-  {
-    id: 'exp-sample-4',
-    encargado: 'gabriel',
-    expediente: '00734-2022-0-0102-JR-CI-01',
-    especialidad: 'Civil',
-    materia: 'DESALOJO POR OCUPACION PRECARIA',
-    juzgado_sala: 'JUZGADO CIVIL TRANSITORIO',
-    especialista_legal: 'Abg. Marco Antonio Ruiz',
-    demandante: 'Inversiones Nororiente S.A.C.',
-    demandado: 'Rosa Angélica Huamán Silva',
-    telefono_demandante: '',
-    revisado: false,
-    pendiente: false,
-    fecha_revision: '',
-    ultima_resolucion: 'Res. 21',
-    fecha_ultima: '19/11/2026',
-    notas: 'Esperando devolución de cédulas de notificación.'
-  },
-  {
-    id: 'exp-sample-5',
-    encargado: 'gabriel',
-    expediente: '00215-2024-0-0102-JR-CA-02',
-    especialidad: 'Contencioso Adm.',
-    materia: 'NULIDAD DE RESOLUCION ADMINISTRATIVA',
-    juzgado_sala: '2° JUZGADO CONTENCIOSO ADMINISTRATIVO',
-    especialista_legal: 'Dra. Patricia Mendoza',
-    demandante: 'Segundo Martín Culqui Vela',
-    demandado: 'Dirección Regional de Educación',
-    telefono_demandante: '918445201',
-    revisado: true,
-    pendiente: false,
-    fecha_revision: '05/12/2026',
-    ultima_resolucion: 'Res. 14',
-    fecha_ultima: '04/12/2026',
-    notas: 'Expediente al día, sin escritos pendientes.'
-  }
-];
-
 export function isGoogleSheetsMode() {
   return Boolean(GOOGLE_SCRIPT_URL && GOOGLE_SCRIPT_URL.trim().startsWith('http'));
 }
@@ -171,8 +78,7 @@ function normalizeRecord(raw) {
 function readLocal() {
   const stored = localStorage.getItem(STORAGE_KEY);
   if (!stored) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(SAMPLE_EXPEDIENTES));
-    return SAMPLE_EXPEDIENTES.map(normalizeRecord);
+    return [];
   }
   try {
     const parsed = JSON.parse(stored);
@@ -256,4 +162,71 @@ export async function deleteExpediente(id) {
   const items = readLocal().filter((item) => item.id !== id);
   writeLocal(items);
   return true;
+}
+
+export async function clearExpedientesForPersona(personaId) {
+  const all = await fetchExpedientes();
+  const toDelete = all.filter((item) => item.encargado === personaId);
+
+  if (isGoogleSheetsMode()) {
+    for (const item of toDelete) {
+      await requestAppsScript('delete', { id: item.id });
+    }
+    return all.filter((item) => item.encargado !== personaId);
+  }
+
+  const remaining = all.filter((item) => item.encargado !== personaId);
+  writeLocal(remaining);
+  return remaining;
+}
+
+export async function bulkImportExpedientes(importedRecords, { personaId, mode }) {
+  const normalizedIncoming = importedRecords.map((r) => normalizeRecord({ ...r, encargado: personaId }));
+
+  if (mode === 'replace') {
+    if (isGoogleSheetsMode()) {
+      await clearExpedientesForPersona(personaId);
+      for (const rec of normalizedIncoming) {
+        await requestAppsScript('create', rec);
+      }
+      return await fetchExpedientes();
+    }
+    const others = readLocal().filter((item) => item.encargado !== personaId);
+    const next = [...normalizedIncoming, ...others];
+    writeLocal(next);
+    return next;
+  }
+
+  // Modo merge: agregar / actualizar sin duplicar (comparando por número de expediente)
+  const current = await fetchExpedientes();
+  const next = [...current];
+
+  for (const incoming of normalizedIncoming) {
+    const key = incoming.expediente.toLowerCase();
+    const existingIdx = key
+      ? next.findIndex((item) => item.encargado === personaId && item.expediente.toLowerCase() === key)
+      : -1;
+
+    if (existingIdx !== -1) {
+      const merged = normalizeRecord({
+        ...incoming,
+        id: next[existingIdx].id,
+        notas: incoming.notas || next[existingIdx].notas
+      });
+      next[existingIdx] = merged;
+      if (isGoogleSheetsMode()) {
+        await requestAppsScript('update', merged);
+      }
+    } else {
+      next.unshift(incoming);
+      if (isGoogleSheetsMode()) {
+        await requestAppsScript('create', incoming);
+      }
+    }
+  }
+
+  if (!isGoogleSheetsMode()) {
+    writeLocal(next);
+  }
+  return next;
 }
