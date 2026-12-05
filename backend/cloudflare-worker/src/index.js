@@ -258,10 +258,21 @@ async function pushRecordsToSheets(env, records) {
 
       if (!response.ok) {
         const text = await response.text();
-        console.error('Sheets webhook HTTP error:', response.status, text.slice(0, 300));
+        console.error(
+          JSON.stringify({
+            message: 'sheets_webhook_http_error',
+            status: response.status,
+            detail: text.slice(0, 300)
+          })
+        );
       }
     } catch (err) {
-      console.error('Error enviando cambios a Google Sheets:', err?.message || err);
+      console.error(
+        JSON.stringify({
+          message: 'sheets_webhook_fetch_failed',
+          error: err instanceof Error ? err.message : String(err)
+        })
+      );
     }
   }
 }
@@ -439,7 +450,14 @@ export default {
 
       return jsonResponse({ ok: false, error: 'Ruta no encontrada' }, 404, origin);
     } catch (err) {
-      console.error('Worker unhandled error:', err);
+      console.error(
+        JSON.stringify({
+          message: 'worker_unhandled_error',
+          path: pathname,
+          method: request.method,
+          error: err instanceof Error ? err.message : String(err)
+        })
+      );
       return jsonResponse(
         { ok: false, error: err?.message || 'Error interno en Cloudflare Worker' },
         500,
