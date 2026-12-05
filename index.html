@@ -7,7 +7,7 @@
   <meta name="description" content="Aplicación minimalista estilo Apple para la gestión y seguimiento de expedientes judiciales." />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&family=Instrument+Sans:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261205-11" />
+  <link rel="stylesheet" href="styles.css?v=20261205-12" />
 </head>
 <body>
   <!-- 1. Pantalla de Inicio: Selector de Personas -->
@@ -416,13 +416,13 @@
           <h3 class="settings-section-title">Partes Procesales</h3>
           <div class="settings-card settings-grid-2">
             <div class="field-item">
-              <label for="field_demandante">Demandante</label>
-              <input type="text" id="field_demandante" name="demandante" placeholder="Nombre completo del demandante" />
+              <label for="field_demandante">Demandante/Agraviado</label>
+              <input type="text" id="field_demandante" name="demandante" placeholder="Nombre del demandante o agraviado" />
             </div>
 
             <div class="field-item">
-              <label for="field_demandado">Demandado</label>
-              <input type="text" id="field_demandado" name="demandado" placeholder="Entidad o persona demandada" />
+              <label for="field_demandado">Demandado/Imputado</label>
+              <input type="text" id="field_demandado" name="demandado" placeholder="Nombre del demandado o imputado" />
             </div>
 
             <div class="field-item field-span-2">
@@ -434,17 +434,17 @@
                 </label>
                 <label class="patrocinado-option">
                   <input type="radio" name="patrocinado" value="demandante" />
-                  <span class="patrocinado-btn">Demandante</span>
+                  <span class="patrocinado-btn">Demandante/Agraviado</span>
                 </label>
                 <label class="patrocinado-option">
                   <input type="radio" name="patrocinado" value="demandado" />
-                  <span class="patrocinado-btn">Demandado</span>
+                  <span class="patrocinado-btn">Demandado/Imputado</span>
                 </label>
               </div>
             </div>
 
             <div class="field-item field-span-2">
-              <label for="field_telefono_demandante">Teléfono del Demandante</label>
+              <label for="field_telefono_demandante">Teléfono del Demandante/Agraviado</label>
               <div class="phone-input-group">
                 <input type="tel" id="field_telefono_demandante" name="telefono_demandante" placeholder="Ej: 987654321" />
                 <button type="button" class="btn-inline-action hidden" id="modalCopyPhone" title="Copiar teléfono">
@@ -670,6 +670,6 @@
     </form>
   </div>
 
-  <script type="module" src="js/app.js?v=20261205-11"></script>
+  <script type="module" src="js/app.js?v=20261205-12"></script>
 </body>
 </html>

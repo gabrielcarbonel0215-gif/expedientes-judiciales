@@ -1,4 +1,4 @@
-import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getEspecialidadMeta, matchesGrupoSection } from './utils.js?v=20261205-11';
+import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getEspecialidadMeta, matchesGrupoSection } from './utils.js?v=20261205-12';
 
 export function renderPersonasGrid(personas, allExpedientes) {
   const grid = document.getElementById('personasGrid');
@@ -342,8 +342,8 @@ export function renderExpedientes(items, { hasAnyInPersona = true, isArchiveView
 
           <div class="mobile-card-meta">
             <div><strong>Juzgado:</strong> ${escapeHtml(item.juzgado_sala || '—')}</div>
-            <div><strong>Demandante:</strong> ${renderParteName(item.demandante, isDtePat)}</div>
-            <div><strong>Demandado:</strong> ${renderParteName(item.demandado, isDdoPat)}</div>
+            <div><strong>Demandante/Agraviado:</strong> ${renderParteName(item.demandante, isDtePat)}</div>
+            <div><strong>Demandado/Imputado:</strong> ${renderParteName(item.demandado, isDdoPat)}</div>
             ${item.ultima_resolucion ? `<div><strong>Última Res.:</strong> ${escapeHtml(item.ultima_resolucion)} ${item.fecha_ultima ? `(${escapeHtml(item.fecha_ultima)})` : ''}</div>` : ''}
             ${renderPhoneActions(item.telefono_demandante)}
           </div>
