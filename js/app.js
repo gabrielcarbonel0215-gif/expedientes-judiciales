@@ -27,7 +27,7 @@ import {
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261207-2';
+} from './ui.js?v=20261207-3';
 import {
   buildWhatsAppUrl,
   detectEspecialidad,

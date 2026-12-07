@@ -195,17 +195,6 @@ export function renderPersonasGrid(personas, allExpedientes) {
           <div class="persona-meta-stack">
             <div class="persona-name-row">
               <h2 class="persona-name">${escapeHtml(p.nombre)}</h2>
-              <button
-                type="button"
-                class="btn-edit-persona-name"
-                data-action="edit-persona-name"
-                data-persona-id="${escapeHtml(p.id)}"
-                data-persona-name="${escapeHtml(p.nombre)}"
-                title="Editar nombre"
-                aria-label="Editar nombre de ${escapeHtml(p.nombre)}"
-              >
-                <span class="material-symbols-outlined" aria-hidden="true">edit</span>
-              </button>
             </div>
             <span class="persona-count-pill">${label}</span>
           </div>
