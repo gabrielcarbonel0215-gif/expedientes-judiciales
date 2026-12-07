@@ -8,7 +8,7 @@
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&family=Instrument+Sans:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261207-2" />
+  <link rel="stylesheet" href="styles.css?v=20261207-4" />
 </head>
 <body>
   <!-- 1. Pantalla de Inicio: Selector de Personas -->
@@ -228,6 +228,10 @@
               <button type="button" class="segment-btn" data-filter="sin_revisar" role="tab" aria-selected="false">Sin revisar</button>
             </div>
 
+            <button type="button" class="btn-duplicates-pill hidden" id="btnDuplicatesPill" title="Revisar y limpiar expedientes duplicados">
+              <span id="duplicatesPillLabel">⚠️ 0 duplicados</span>
+            </button>
+
             <button type="button" class="btn-sort-toggle" id="btnToggleSort" title="Cambiar orden de la tabla">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="3" y1="6" x2="21" y2="6"></line>
@@ -368,6 +372,7 @@
             <div class="field-item">
               <label for="field_expediente">Número de Expediente <span class="req">*</span></label>
               <input type="text" id="field_expediente" name="expediente" placeholder="Ej: 00011-2023-0-0102-JR-LA-02" required />
+              <div class="exp-dup-warnings hidden" id="expDupWarnings" aria-live="polite"></div>
             </div>
 
             <div class="field-item">
@@ -558,12 +563,21 @@
           <select id="importSheetSelect"></select>
         </div>
 
+        <div class="import-dup-banner hidden" id="importDupBanner" aria-live="polite"></div>
+
         <div class="import-options">
           <label class="import-option-row">
-            <input type="radio" name="importMode" value="merge" checked />
+            <input type="radio" name="importMode" value="skip" checked />
             <div>
-              <strong>Agregar / actualizar sin duplicar</strong>
-              <span>Compara por número de expediente</span>
+              <strong>Omitir duplicados (recomendado)</strong>
+              <span>Importa solo los expedientes nuevos y evita copias</span>
+            </div>
+          </label>
+          <label class="import-option-row">
+            <input type="radio" name="importMode" value="merge" />
+            <div>
+              <strong>Actualizar los existentes</strong>
+              <span>Sobrescribe con los datos del Excel si el expediente ya existe</span>
             </div>
           </label>
           <label class="import-option-row">
@@ -804,6 +818,31 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20261207-3"></script>
+  <!-- 10. Modal: Escáner de Expedientes Duplicados -->
+  <div class="backdrop hidden" id="duplicatesBackdrop" aria-hidden="true"></div>
+  <div class="mini-modal duplicates-modal hidden" id="duplicatesModal" role="dialog" aria-modal="true" aria-labelledby="duplicatesModalTitle">
+    <div class="mini-modal-header duplicates-modal-header">
+      <div>
+        <h2 id="duplicatesModalTitle">Expedientes duplicados</h2>
+        <p class="duplicates-modal-subtitle" id="duplicatesModalSubtitle">Agrupados por número de expediente</p>
+      </div>
+      <div class="duplicates-header-actions">
+        <button type="button" class="btn-clean-duplicates hidden" id="btnCleanAllDuplicates">
+          Limpiar todos (conservar el más completo)
+        </button>
+        <button type="button" class="btn-icon-close" id="btnCloseDuplicatesModal" aria-label="Cerrar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="mini-modal-body duplicates-modal-body" id="duplicatesListContainer">
+      <!-- Rendered by JS -->
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js?v=20261207-4"></script>
 </body>
 </html>

@@ -5,6 +5,7 @@ import {
   createGrupo,
   createPersona,
   deleteExpediente,
+  deleteMultipleExpedientes,
   deletePersona,
   fetchGrupos,
   fetchPersonas,
@@ -16,29 +17,34 @@ import {
   updateExpediente,
   updatePersonaAvatar,
   updatePersonaProfile
-} from './api.js?v=20261205-20';
+} from './api.js?v=20261207-4';
 import {
   AVATAR_ICONS,
   AVATAR_PASTEL_SWATCHES,
   applyAvatarToElement,
   parseAvatarConfig,
+  renderDuplicatesModal,
   renderExpedientes,
   renderKpis,
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261207-3';
+} from './ui.js?v=20261207-4';
 import {
+  analyzeImportDuplicates,
   buildWhatsAppUrl,
   detectEspecialidad,
+  escapeHtml,
+  findDuplicateGroups,
   formatDateInputMask,
   getCompletenessScore,
   getEspecialidadMeta,
   getTodayFormatted,
   matchesGrupoSection,
+  normalizeExpedienteKey,
   parseWorkbookSheets,
   readExcelWorkbook
-} from './utils.js?v=20261205-20';
+} from './utils.js?v=20261207-4';
 
 // PIN de seguridad para eliminar perfiles de encargado desde la pantalla inicial
 const DELETE_PROFILE_PIN = '1234';
@@ -153,6 +159,16 @@ const importSheetSelect = document.getElementById('importSheetSelect');
 const btnConfirmImport = document.getElementById('btnConfirmImport');
 const btnToggleSort = document.getElementById('btnToggleSort');
 const sortToggleLabel = document.getElementById('sortToggleLabel');
+const btnDuplicatesPill = document.getElementById('btnDuplicatesPill');
+const duplicatesPillLabel = document.getElementById('duplicatesPillLabel');
+const expDupWarnings = document.getElementById('expDupWarnings');
+const importDupBanner = document.getElementById('importDupBanner');
+
+// Duplicates Scanner Modal Controls
+const duplicatesBackdrop = document.getElementById('duplicatesBackdrop');
+const duplicatesModal = document.getElementById('duplicatesModal');
+const duplicatesListContainer = document.getElementById('duplicatesListContainer');
+const btnCleanAllDuplicates = document.getElementById('btnCleanAllDuplicates');
 
 // Clear List Modal Controls
 const clearBackdrop = document.getElementById('clearBackdrop');
@@ -350,6 +366,18 @@ function refreshWorkspace() {
     isArchiveView,
     isReadOnly: !state.editorMode
   });
+
+  const { groups: dupGroups, extraCount: dupExtraCount } = findDuplicateGroups(personaItems);
+  if (btnDuplicatesPill && duplicatesPillLabel) {
+    btnDuplicatesPill.classList.toggle('hidden', dupExtraCount === 0);
+    if (dupExtraCount > 0) {
+      duplicatesPillLabel.textContent =
+        dupExtraCount === 1 ? '⚠️ 1 duplicado' : `⚠️ ${dupExtraCount} duplicados`;
+    }
+  }
+  if (duplicatesModal && !duplicatesModal.classList.contains('hidden')) {
+    renderDuplicatesModal(dupGroups, { isReadOnly: !state.editorMode });
+  }
 }
 
 function buildProfileHash(persona) {
@@ -384,7 +412,8 @@ function isAnyModalOpen() {
     deletePersonaModal,
     addGrupoModal,
     editorPinModal,
-    avatarModal
+    avatarModal,
+    duplicatesModal
   ].some((modal) => modal && !modal.classList.contains('hidden'));
 }
 
@@ -397,6 +426,7 @@ function closeAllModalsSilently() {
   if (!addGrupoModal.classList.contains('hidden')) closeAddGrupoModal(true);
   if (!editorPinModal.classList.contains('hidden')) closeEditorPinModal(true);
   if (avatarModal && !avatarModal.classList.contains('hidden')) closeAvatarModal(true);
+  if (duplicatesModal && !duplicatesModal.classList.contains('hidden')) closeDuplicatesModal(true);
 }
 
 const avatarModal = document.getElementById('avatarModal');
@@ -811,6 +841,67 @@ function getPatrocinadoSelection() {
   return checked ? checked.value : '';
 }
 
+function updateExpedienteDuplicateWarnings() {
+  if (!expDupWarnings) return;
+  const key = normalizeExpedienteKey(fieldExpediente.value);
+  if (!key) {
+    expDupWarnings.innerHTML = '';
+    expDupWarnings.classList.add('hidden');
+    return;
+  }
+
+  const matches = state.expedientes.filter(
+    (item) => item.id !== state.editingId && normalizeExpedienteKey(item.expediente) === key
+  );
+
+  if (!matches.length) {
+    expDupWarnings.innerHTML = '';
+    expDupWarnings.classList.add('hidden');
+    return;
+  }
+
+  const samePersonaMatches = matches.filter((m) => m.encargado === state.activePersonaId);
+  const otherPersonaMatches = matches.filter((m) => m.encargado !== state.activePersonaId);
+  const banners = [];
+
+  if (samePersonaMatches.length > 0) {
+    const hasActive = samePersonaMatches.some((m) => !m.archivado);
+    const hasArchived = samePersonaMatches.some((m) => m.archivado);
+    const whereText =
+      hasActive && hasArchived
+        ? 'en Activos y Archivados'
+        : hasArchived
+          ? 'en Archivados'
+          : 'en Activos';
+    const targetItem = samePersonaMatches[0];
+    banners.push(`
+      <div class="exp-dup-banner is-warning">
+        <span>⚠️ Este expediente ya está registrado ${whereText}</span>
+        <button type="button" class="exp-dup-link" data-action="view-duplicate" data-id="${escapeHtml(targetItem.id)}">Ver existente</button>
+      </div>
+    `);
+  }
+
+  if (otherPersonaMatches.length > 0) {
+    const otherNames = Array.from(
+      new Set(
+        otherPersonaMatches.map((m) => {
+          const p = state.personas.find((per) => per.id === m.encargado);
+          return p ? p.nombre : m.encargado;
+        })
+      )
+    );
+    banners.push(`
+      <div class="exp-dup-banner is-info">
+        <span>ℹ️ Este expediente también aparece en la lista de ${escapeHtml(otherNames.join(', '))}</span>
+      </div>
+    `);
+  }
+
+  expDupWarnings.innerHTML = banners.join('');
+  expDupWarnings.classList.remove('hidden');
+}
+
 function openCreateModal() {
   if (!state.editorMode) return;
   state.editingId = null;
@@ -820,6 +911,7 @@ function openCreateModal() {
   fieldId.value = '';
   setPatrocinadoSelection('');
   fieldArchivado.checked = false;
+  updateExpedienteDuplicateWarnings();
 
   const defaultEsp =
     state.especialidad !== 'Todas' && state.especialidad !== 'Archivados'
@@ -883,6 +975,7 @@ function openEditModal(id) {
   }
 
   updateModalPhoneActions(item.telefono_demandante);
+  updateExpedienteDuplicateWarnings();
 
   modalBackdrop.classList.remove('hidden');
   expedienteModal.classList.remove('hidden');
@@ -916,9 +1009,27 @@ function openImportModal() {
 function closeImportModal(silent = false) {
   state.pendingWorkbook = null;
   state.pendingImportRecords = [];
+  if (importDupBanner) {
+    importDupBanner.classList.add('hidden');
+    importDupBanner.textContent = '';
+  }
   importBackdrop.classList.add('hidden');
   importModal.classList.add('hidden');
   if (!silent) popModalHistory('import');
+}
+
+function openDuplicatesModal() {
+  const { groups } = findDuplicateGroups(getPersonaExpedientes());
+  renderDuplicatesModal(groups, { isReadOnly: !state.editorMode });
+  duplicatesBackdrop.classList.remove('hidden');
+  duplicatesModal.classList.remove('hidden');
+  pushModalHistory('duplicates');
+}
+
+function closeDuplicatesModal(silent = false) {
+  duplicatesBackdrop.classList.add('hidden');
+  duplicatesModal.classList.add('hidden');
+  if (!silent) popModalHistory('duplicates');
 }
 
 function updateImportSelection(sheetSelection) {
@@ -931,16 +1042,35 @@ function updateImportSelection(sheetSelection) {
 
   if (!records.length) {
     importFileCount.textContent = '0 expedientes';
+    if (importDupBanner) importDupBanner.classList.add('hidden');
     btnConfirmImport.disabled = true;
     btnConfirmImport.textContent = 'Importar';
     showToast('No se encontraron expedientes válidos en la hoja seleccionada');
     return;
   }
 
+  const { newCount, existingCount, internalDupCount } = analyzeImportDuplicates(
+    records,
+    getPersonaExpedientes()
+  );
+
+  if (importDupBanner) {
+    const parts = [`${newCount} ${newCount === 1 ? 'nuevo' : 'nuevos'}`];
+    if (existingCount > 0) {
+      parts.push(`${existingCount} ya ${existingCount === 1 ? 'existente' : 'existentes'}`);
+    }
+    if (internalDupCount > 0) {
+      parts.push(`${internalDupCount} ${internalDupCount === 1 ? 'repetido' : 'repetidos'} en el Excel`);
+    }
+    importDupBanner.textContent = parts.join(' · ');
+    importDupBanner.classList.toggle('has-duplicates', existingCount > 0 || internalDupCount > 0);
+    importDupBanner.classList.remove('hidden');
+  }
+
   importFileCount.textContent =
     records.length === 1 ? '1 expediente' : `${records.length} expedientes`;
   btnConfirmImport.disabled = false;
-  btnConfirmImport.textContent = `Importar ${records.length} expedientes`;
+  btnConfirmImport.textContent = `Importar (${records.length})`;
 }
 
 async function handleExcelFileSelected(file) {
@@ -1652,7 +1782,22 @@ function bindEvents() {
     }
   };
 
-  fieldExpediente.addEventListener('input', handleAutoDetectSpecialty);
+  fieldExpediente.addEventListener('input', () => {
+    handleAutoDetectSpecialty();
+    updateExpedienteDuplicateWarnings();
+  });
+  fieldExpediente.addEventListener('paste', () => {
+    setTimeout(() => {
+      handleAutoDetectSpecialty();
+      updateExpedienteDuplicateWarnings();
+    }, 0);
+  });
+  expDupWarnings.addEventListener('click', (e) => {
+    const viewBtn = e.target.closest('[data-action="view-duplicate"]');
+    if (viewBtn) {
+      openEditModal(viewBtn.dataset.id);
+    }
+  });
   fieldMateria.addEventListener('input', handleAutoDetectSpecialty);
   fieldJuzgado.addEventListener('input', handleAutoDetectSpecialty);
 
@@ -1806,8 +1951,9 @@ function bindEvents() {
 
   btnConfirmImport.addEventListener('click', async () => {
     if (!state.pendingImportRecords.length) return;
-    const mode = document.querySelector('input[name="importMode"]:checked')?.value || 'merge';
-    const count = state.pendingImportRecords.length;
+    const mode = document.querySelector('input[name="importMode"]:checked')?.value || 'skip';
+    const { newCount } = analyzeImportDuplicates(state.pendingImportRecords, getPersonaExpedientes());
+    const count = mode === 'skip' ? newCount : state.pendingImportRecords.length;
 
     btnConfirmImport.disabled = true;
     btnConfirmImport.textContent = 'Importando...';
@@ -1819,9 +1965,11 @@ function bindEvents() {
       refreshWorkspace();
       closeImportModal();
       const baseMsg =
-        count === 1
-          ? 'Se importó 1 expediente correctamente'
-          : `Se importaron ${count} expedientes correctamente`;
+        mode === 'skip' && count === 0
+          ? 'No hubo expedientes nuevos por importar (duplicados omitidos)'
+          : count === 1
+            ? 'Se importó 1 expediente correctamente'
+            : `Se importaron ${count} expedientes correctamente`;
       const syncMode = getSyncState().mode;
       showToast(
         syncMode === 'pending' || syncMode === 'error'
@@ -1832,7 +1980,64 @@ function bindEvents() {
       console.error(err);
       showToast('Error al importar expedientes');
       btnConfirmImport.disabled = false;
-      btnConfirmImport.textContent = `Importar ${count} expedientes`;
+      btnConfirmImport.textContent = `Importar (${state.pendingImportRecords.length})`;
+    }
+  });
+
+  // Duplicates Scanner Triggers
+  btnDuplicatesPill.addEventListener('click', openDuplicatesModal);
+  document.getElementById('btnCloseDuplicatesModal').addEventListener('click', () => closeDuplicatesModal());
+  duplicatesBackdrop.addEventListener('click', () => closeDuplicatesModal());
+
+  duplicatesListContainer.addEventListener('click', async (e) => {
+    const delBtn = e.target.closest('[data-action="delete-dup-copy"]');
+    if (!delBtn || !state.editorMode) return;
+    const idToDelete = delBtn.dataset.id;
+    const { groups } = findDuplicateGroups(getPersonaExpedientes());
+    const parentGroup = groups.find((g) => g.items.some((i) => i.id === idToDelete));
+    if (!parentGroup || parentGroup.items.length <= 1) {
+      showToast('Debe conservarse al menos una copia del expediente');
+      return;
+    }
+
+    delBtn.disabled = true;
+    delBtn.textContent = 'Eliminando...';
+    try {
+      const res = await deleteExpediente(idToDelete);
+      state.expedientes = state.expedientes.filter((exp) => exp.id !== idToDelete);
+      refreshWorkspace();
+      applySyncFeedback(res, 'Copia duplicada eliminada');
+    } catch (err) {
+      console.error(err);
+      showToast('Error al eliminar copia');
+      delBtn.disabled = false;
+      delBtn.textContent = 'Eliminar copia';
+    }
+  });
+
+  btnCleanAllDuplicates.addEventListener('click', async () => {
+    if (!state.editorMode) return;
+    const { groups } = findDuplicateGroups(getPersonaExpedientes());
+    const idsToDelete = groups.flatMap((g) => g.items.slice(1).map((item) => item.id));
+    if (!idsToDelete.length) return;
+
+    btnCleanAllDuplicates.disabled = true;
+    btnCleanAllDuplicates.textContent = 'Limpiando...';
+    try {
+      const res = await deleteMultipleExpedientes(idsToDelete);
+      state.expedientes = res.records || state.expedientes.filter((exp) => !idsToDelete.includes(exp.id));
+      refreshWorkspace();
+      const count = idsToDelete.length;
+      applySyncFeedback(
+        res,
+        count === 1 ? 'Se eliminó 1 copia duplicada' : `Se eliminaron ${count} copias duplicadas`
+      );
+    } catch (err) {
+      console.error(err);
+      showToast('Error al limpiar duplicados');
+    } finally {
+      btnCleanAllDuplicates.disabled = false;
+      btnCleanAllDuplicates.textContent = 'Limpiar todos (conservar el más completo)';
     }
   });
 
@@ -1875,6 +2080,7 @@ function bindEvents() {
       if (!addGrupoModal.classList.contains('hidden')) closeAddGrupoModal();
       if (!editorPinModal.classList.contains('hidden')) closeEditorPinModal();
       if (!avatarModal.classList.contains('hidden')) closeAvatarModal();
+      if (!duplicatesModal.classList.contains('hidden')) closeDuplicatesModal();
     }
   });
 
