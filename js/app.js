@@ -9,11 +9,13 @@ import {
   fetchGrupos,
   fetchPersonas,
   getCachedExpedientes,
+  getGruposForPersona,
   getSyncState,
   subscribeSyncStatus,
   syncWithCloud,
   updateExpediente,
-  updatePersonaAvatar
+  updatePersonaAvatar,
+  updatePersonaProfile
 } from './api.js?v=20261205-20';
 import {
   AVATAR_EMOJIS,
@@ -331,8 +333,15 @@ function refreshWorkspace() {
     : '';
 
   applyModeUiState();
+  const visibleGrupos = getGruposForPersona(state.grupos, state.activePersonaId);
+  if (
+    state.activeGrupo &&
+    !visibleGrupos.some((g) => g.toLowerCase() === state.activeGrupo.toLowerCase())
+  ) {
+    state.activeGrupo = null;
+  }
   renderSidebar(personaItems, state.especialidad, {
-    grupos: state.grupos,
+    grupos: visibleGrupos,
     activeGrupo: state.activeGrupo
   });
   renderKpis(isArchiveView ? activePersonaItems : specialtyItems);
@@ -394,6 +403,7 @@ const avatarModal = document.getElementById('avatarModal');
 const avatarBackdrop = document.getElementById('avatarBackdrop');
 const avatarPreviewCircle = document.getElementById('avatarPreviewCircle');
 const avatarPreviewName = document.getElementById('avatarPreviewName');
+const avatarNameInput = document.getElementById('avatarNameInput');
 const avatarModeSegmented = document.getElementById('avatarModeSegmented');
 const avatarTabPhoto = document.getElementById('avatarTabPhoto');
 const avatarTabMonogram = document.getElementById('avatarTabMonogram');
@@ -422,6 +432,7 @@ function setWelcomeEditMode(enabled) {
 
 const avatarDraft = {
   personaId: null,
+  nombre: '',
   tab: 'monogram',
   photoDataUrl: '',
   monogramBg: 'apple-blue',
@@ -452,8 +463,13 @@ function renderAvatarModalUI() {
   const persona = state.personas.find((p) => p.id === avatarDraft.personaId);
   if (!persona) return;
 
-  avatarPreviewName.textContent = persona.nombre;
-  applyAvatarToElement(avatarPreviewCircle, persona, buildAvatarValueFromDraft());
+  const displayName = avatarDraft.nombre.trim() || persona.nombre;
+  avatarPreviewName.textContent = displayName;
+  applyAvatarToElement(
+    avatarPreviewCircle,
+    { ...persona, nombre: displayName },
+    buildAvatarValueFromDraft()
+  );
 
   avatarModeSegmented.querySelectorAll('[data-avatar-tab]').forEach((btn) => {
     const active = btn.dataset.avatarTab === avatarDraft.tab;
@@ -483,12 +499,13 @@ function renderAvatarModalUI() {
   avatarCustomEmoji.value = AVATAR_EMOJIS.includes(avatarDraft.emoji) ? '' : avatarDraft.emoji;
 }
 
-function openAvatarModal(personaId) {
+function openAvatarModal(personaId, { focusName = false } = {}) {
   const persona = state.personas.find((p) => p.id === personaId);
   if (!persona) return;
 
   const cfg = parseAvatarConfig(persona.avatar || '');
   avatarDraft.personaId = persona.id;
+  avatarDraft.nombre = persona.nombre;
   avatarDraft.resetRequested = false;
   avatarDraft.photoDataUrl = cfg.type === 'photo' ? cfg.src : '';
   avatarDraft.monogramBg = cfg.type === 'monogram' ? cfg.bg : 'apple-blue';
@@ -496,6 +513,7 @@ function openAvatarModal(personaId) {
   avatarDraft.emojiBg = cfg.type === 'emoji' ? cfg.bg : 'sky';
   avatarDraft.tab = cfg.type === 'photo' ? 'photo' : cfg.type === 'emoji' ? 'emoji' : 'monogram';
 
+  avatarNameInput.value = persona.nombre;
   avatarFileInput.value = '';
   renderAvatarModalUI();
 
@@ -503,6 +521,12 @@ function openAvatarModal(personaId) {
   avatarModal.classList.remove('hidden');
   if (history.state?.modal !== 'avatar') {
     history.pushState({ ...(history.state || {}), modal: 'avatar' }, '');
+  }
+  if (focusName) {
+    setTimeout(() => {
+      avatarNameInput.focus();
+      avatarNameInput.select();
+    }, 20);
   }
 }
 
@@ -720,7 +744,7 @@ function setExpedienteModalReadOnly(isReadOnly) {
 
 function renderGrupoSelectOptions(selectedValue = '') {
   const options = ['<option value="">Ninguna</option>'];
-  const list = [...state.grupos];
+  const list = getGruposForPersona(state.grupos, state.activePersonaId);
   if (selectedValue && !list.some((g) => g.toLowerCase() === selectedValue.toLowerCase())) {
     list.push(selectedValue);
   }
@@ -1214,6 +1238,12 @@ function bindEvents() {
   });
 
   personasGrid.addEventListener('click', (e) => {
+    const editNameBtn = e.target.closest('[data-action="edit-persona-name"]');
+    if (editNameBtn) {
+      e.stopPropagation();
+      openAvatarModal(editNameBtn.dataset.personaId, { focusName: true });
+      return;
+    }
     const editAvatarBtn = e.target.closest('[data-action="edit-avatar"]');
     if (editAvatarBtn) {
       e.stopPropagation();
@@ -1232,6 +1262,10 @@ function bindEvents() {
     }
     const card = e.target.closest('[data-persona-id]');
     if (card) {
+      if (welcomeEditMode && e.target.closest('.persona-name-row')) {
+        openAvatarModal(card.dataset.personaId, { focusName: true });
+        return;
+      }
       if (welcomeEditMode && e.target.closest('.persona-avatar-wrap')) {
         openAvatarModal(card.dataset.personaId);
         return;
@@ -1330,8 +1364,27 @@ function bindEvents() {
     }
   });
 
+  avatarNameInput.addEventListener('input', (e) => {
+    avatarDraft.nombre = e.target.value;
+    const persona = state.personas.find((p) => p.id === avatarDraft.personaId);
+    if (!persona) return;
+    const displayName = avatarDraft.nombre.trim() || persona.nombre;
+    avatarPreviewName.textContent = displayName;
+    applyAvatarToElement(
+      avatarPreviewCircle,
+      { ...persona, nombre: displayName },
+      buildAvatarValueFromDraft()
+    );
+  });
+
   document.getElementById('btnSaveAvatar').addEventListener('click', async () => {
     if (!avatarDraft.personaId) return;
+    const cleanName = avatarNameInput.value.trim();
+    if (!cleanName) {
+      showToast('El nombre no puede estar vacío.', 'error');
+      avatarNameInput.focus();
+      return;
+    }
     if (avatarDraft.tab === 'photo' && !avatarDraft.photoDataUrl && !avatarDraft.resetRequested) {
       showToast('Elige una foto primero o selecciona Monograma/Emoji.', 'error');
       return;
@@ -1339,17 +1392,27 @@ function bindEvents() {
     const saveBtn = document.getElementById('btnSaveAvatar');
     saveBtn.disabled = true;
     try {
+      const oldId = avatarDraft.personaId;
+      const oldPersona = state.personas.find((p) => p.id === oldId);
+      const nameChanged = oldPersona && oldPersona.nombre !== cleanName;
       const nextValue = buildAvatarValueFromDraft();
-      const updated = await updatePersonaAvatar(avatarDraft.personaId, nextValue);
+      const updated = await updatePersonaProfile(oldId, {
+        nombre: cleanName,
+        avatar: nextValue
+      });
       state.personas = fetchPersonas();
+      state.expedientes = getCachedExpedientes();
+      state.grupos = fetchGrupos();
       renderPersonasGrid(state.personas, state.expedientes);
-      if (state.activePersonaId === updated.id) {
+      if (state.activePersonaId === oldId || state.activePersonaId === updated.id) {
+        state.activePersonaId = updated.id;
+        activePersonaName.textContent = updated.nombre;
         applyAvatarToElement(activePersonaAvatar, updated);
       }
       closeAvatarModal();
-      showToast(nextValue ? 'Avatar actualizado.' : 'Avatar restablecido.');
+      showToast(nameChanged ? 'Perfil actualizado.' : nextValue ? 'Avatar actualizado.' : 'Avatar restablecido.');
     } catch (err) {
-      showToast(err.message || 'No se pudo guardar el avatar.', 'error');
+      showToast(err.message || 'No se pudo guardar el perfil.', 'error');
     } finally {
       saveBtn.disabled = false;
     }
@@ -1500,7 +1563,7 @@ function bindEvents() {
     const nombre = grupoNombreInput.value.trim();
     if (!nombre) return;
 
-    const createdName = await createGrupo(nombre);
+    const createdName = await createGrupo(nombre, state.activePersonaId);
     state.grupos = fetchGrupos();
     if (createdName) {
       state.activeGrupo = createdName;
