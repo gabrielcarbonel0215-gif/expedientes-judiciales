@@ -1,36 +1,60 @@
 import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getEspecialidadMeta, matchesGrupoSection } from './utils.js?v=20261205-20';
 
-export const AVATAR_GRADIENTS = [
-  { id: 'apple-blue', label: 'Azul clásico', css: 'linear-gradient(135deg, #007AFF 0%, #0A58CA 100%)' },
-  { id: 'graphite', label: 'Grafito', css: 'linear-gradient(135deg, #8E8E93 0%, #48484A 100%)' },
-  { id: 'emerald', label: 'Esmeralda', css: 'linear-gradient(135deg, #34C759 0%, #1E8E3E 100%)' },
-  { id: 'coral', label: 'Coral', css: 'linear-gradient(135deg, #FF6961 0%, #E03E36 100%)' },
-  { id: 'lavender', label: 'Lavanda', css: 'linear-gradient(135deg, #AF52DE 0%, #7B2CBF 100%)' },
-  { id: 'amber', label: 'Ámbar', css: 'linear-gradient(135deg, #FF9F0A 0%, #D97706 100%)' },
-  { id: 'pastel-pink', label: 'Rosa pastel', css: 'linear-gradient(135deg, #FF85A1 0%, #E0527B 100%)' },
-  { id: 'sky', label: 'Cielo', css: 'linear-gradient(135deg, #5AC8FA 0%, #0077B6 100%)' }
+export const AVATAR_PASTEL_SWATCHES = [
+  { id: 'pastel-sky', label: 'Azul cielo', css: '#DCE9FF', textColor: '#191B23' },
+  { id: 'pastel-slate', label: 'Gris pizarra', css: '#E2E5EC', textColor: '#191B23' },
+  { id: 'pastel-mint', label: 'Verde menta', css: '#D7F2E3', textColor: '#191B23' },
+  { id: 'pastel-rose', label: 'Rosa coral', css: '#FFE0DC', textColor: '#191B23' },
+  { id: 'pastel-lavender', label: 'Lavanda', css: '#EBDFFF', textColor: '#191B23' },
+  { id: 'pastel-amber', label: 'Ámbar suave', css: '#FFEBC6', textColor: '#191B23' },
+  { id: 'pastel-blush', label: 'Rubor pastel', css: '#FFDDF0', textColor: '#191B23' },
+  { id: 'pastel-aqua', label: 'Agua marina', css: '#D4F0F7', textColor: '#191B23' }
 ];
 
-export const AVATAR_EMOJIS = [
-  '⚖️', '💼', '📚', '🏛️', '📝', '🔍',
-  '📁', '🖋️', '📜', '🗂️', '📊', '📌',
-  '✨', '🌟', '🔥', '💎', '🎯', '🏆',
-  '🚀', '💡', '⚡', '👑', '🎖️', '🧭',
-  '☕', '🍵', '🧋', '🥐', '🍕', '🍫',
-  '🎧', '🎨', '📸', '🎬', '🎮', '🎵',
-  '🐱', '🐶', '🐷', '🦁', '🦊', '🐼',
-  '🐨', '🐯', '🐰', '🦄', '🦉', '🦅',
-  '🐺', '🐬', '🦋', '🐝', '🐢', '🐙',
-  '🦈', '🦜', '🐸', '🐧', '🐥', '🐖',
-  '🌿', '🌸', '🍀', '🌻', '🌹', '🌵',
-  '🌴', '🍁', '🌺', '🌷', '🪴', '🍄',
-  '☀️', '🌙', '⭐', '🌈', '🌊', '🏔️',
-  '❤️', '💙', '💜', '🖤', '🤍', '💖',
-  '😊', '😎', '🤓', '🥳', '🤩', '🫶'
+export const AVATAR_GRADIENTS = [
+  { id: 'apple-blue', label: 'Azul clásico', css: 'linear-gradient(135deg, #007AFF 0%, #0A58CA 100%)', textColor: '#ffffff' },
+  { id: 'graphite', label: 'Grafito', css: 'linear-gradient(135deg, #8E8E93 0%, #48484A 100%)', textColor: '#ffffff' },
+  { id: 'emerald', label: 'Esmeralda', css: 'linear-gradient(135deg, #34C759 0%, #1E8E3E 100%)', textColor: '#ffffff' },
+  { id: 'coral', label: 'Coral', css: 'linear-gradient(135deg, #FF6961 0%, #E03E36 100%)', textColor: '#ffffff' },
+  { id: 'lavender', label: 'Lavanda', css: 'linear-gradient(135deg, #AF52DE 0%, #7B2CBF 100%)', textColor: '#ffffff' },
+  { id: 'amber', label: 'Ámbar', css: 'linear-gradient(135deg, #FF9F0A 0%, #D97706 100%)', textColor: '#ffffff' },
+  { id: 'pastel-pink', label: 'Rosa pastel', css: 'linear-gradient(135deg, #FF85A1 0%, #E0527B 100%)', textColor: '#ffffff' },
+  { id: 'sky', label: 'Cielo', css: 'linear-gradient(135deg, #5AC8FA 0%, #0077B6 100%)', textColor: '#ffffff' }
 ];
+
+export const AVATAR_ICONS = [
+  { id: 'pets', label: 'Mascota' },
+  { id: 'balance', label: 'Balanza' },
+  { id: 'work', label: 'Maletín' },
+  { id: 'folder', label: 'Carpeta' },
+  { id: 'account_balance', label: 'Institución' },
+  { id: 'description', label: 'Documento' },
+  { id: 'search', label: 'Lupa' },
+  { id: 'edit', label: 'Lápiz' },
+  { id: 'article', label: 'Artículo' },
+  { id: 'bar_chart', label: 'Gráfica' },
+  { id: 'push_pin', label: 'Pin' },
+  { id: 'auto_awesome', label: 'Estrellas' },
+  { id: 'local_fire_department', label: 'Fuego' },
+  { id: 'diamond', label: 'Diamante' },
+  { id: 'track_changes', label: 'Objetivo' },
+  { id: 'emoji_events', label: 'Trofeo' },
+  { id: 'rocket_launch', label: 'Cohete' },
+  { id: 'lightbulb', label: 'Idea' }
+];
+
+export const AVATAR_EMOJIS = [];
+
+export function getAvatarBgMeta(bgId) {
+  return (
+    AVATAR_PASTEL_SWATCHES.find((g) => g.id === bgId) ||
+    AVATAR_GRADIENTS.find((g) => g.id === bgId) ||
+    AVATAR_PASTEL_SWATCHES[1]
+  );
+}
 
 export function getAvatarGradientCss(bgId) {
-  return (AVATAR_GRADIENTS.find((g) => g.id === bgId) || AVATAR_GRADIENTS[0]).css;
+  return getAvatarBgMeta(bgId).css;
 }
 
 export function parseAvatarConfig(avatarStr) {
@@ -42,10 +66,21 @@ export function parseAvatarConfig(avatarStr) {
   try {
     const parsed = JSON.parse(raw);
     if (parsed && parsed.type === 'monogram') {
-      return { type: 'monogram', bg: parsed.bg || 'apple-blue' };
+      return {
+        type: 'monogram',
+        text: typeof parsed.text === 'string' ? parsed.text.trim().slice(0, 2).toUpperCase() : '',
+        bg: parsed.bg || 'pastel-slate'
+      };
+    }
+    if (parsed && parsed.type === 'icon') {
+      return {
+        type: 'icon',
+        icon: String(parsed.icon || 'pets').trim() || 'pets',
+        bg: parsed.bg || 'pastel-slate'
+      };
     }
     if (parsed && parsed.type === 'emoji') {
-      return { type: 'emoji', emoji: String(parsed.emoji || '⚖️').trim() || '⚖️', bg: parsed.bg || 'sky' };
+      return { type: 'emoji', emoji: String(parsed.emoji || '⚖️').trim() || '⚖️', bg: parsed.bg || 'pastel-slate' };
     }
   } catch {
     // Ignore invalid JSON
@@ -55,11 +90,11 @@ export function parseAvatarConfig(avatarStr) {
 
 export function applyAvatarToElement(el, persona, avatarOverride = undefined) {
   if (!el) return;
-  const initial = (persona?.nombre || 'G').trim().charAt(0).toUpperCase() || 'G';
+  const fallbackInitial = (persona?.nombre || 'G').trim().charAt(0).toUpperCase() || 'G';
   const raw = avatarOverride !== undefined ? avatarOverride : (persona?.avatar || '');
   const cfg = parseAvatarConfig(raw);
 
-  el.classList.remove('has-photo', 'has-emoji', 'has-monogram');
+  el.classList.remove('has-photo', 'has-emoji', 'has-monogram', 'has-icon');
   el.style.background = '';
   el.style.color = '';
 
@@ -67,34 +102,47 @@ export function applyAvatarToElement(el, persona, avatarOverride = undefined) {
     el.classList.add('has-photo');
     el.innerHTML = `<img class="avatar-img" src="${escapeHtml(cfg.src)}" alt="" />`;
   } else if (cfg.type === 'monogram') {
+    const bgMeta = getAvatarBgMeta(cfg.bg);
     el.classList.add('has-monogram');
-    el.style.background = getAvatarGradientCss(cfg.bg);
-    el.style.color = '#ffffff';
-    el.textContent = initial;
+    el.style.background = bgMeta.css;
+    el.style.color = bgMeta.textColor;
+    el.textContent = cfg.text || fallbackInitial;
+  } else if (cfg.type === 'icon') {
+    const bgMeta = getAvatarBgMeta(cfg.bg);
+    el.classList.add('has-icon');
+    el.style.background = bgMeta.css;
+    el.style.color = bgMeta.textColor;
+    el.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">${escapeHtml(cfg.icon)}</span>`;
   } else if (cfg.type === 'emoji') {
+    const bgMeta = getAvatarBgMeta(cfg.bg);
     el.classList.add('has-emoji');
-    el.style.background = getAvatarGradientCss(cfg.bg);
+    el.style.background = bgMeta.css;
+    el.style.color = bgMeta.textColor;
     el.innerHTML = `<span class="avatar-emoji">${escapeHtml(cfg.emoji)}</span>`;
   } else {
-    el.textContent = initial;
+    el.textContent = fallbackInitial;
   }
 }
 
 function renderPersonaAvatarMarkup(persona) {
-  const initial = (persona?.nombre || 'G').trim().charAt(0).toUpperCase() || 'G';
+  const fallbackInitial = (persona?.nombre || 'G').trim().charAt(0).toUpperCase() || 'G';
   const cfg = parseAvatarConfig(persona?.avatar || '');
   if (cfg.type === 'photo') {
     return `<div class="persona-avatar has-photo"><img class="avatar-img" src="${escapeHtml(cfg.src)}" alt="" /></div>`;
   }
   if (cfg.type === 'monogram') {
-    const bg = getAvatarGradientCss(cfg.bg);
-    return `<div class="persona-avatar has-monogram" style="background:${escapeHtml(bg)};color:#ffffff">${escapeHtml(initial)}</div>`;
+    const bgMeta = getAvatarBgMeta(cfg.bg);
+    return `<div class="persona-avatar has-monogram" style="background:${escapeHtml(bgMeta.css)};color:${escapeHtml(bgMeta.textColor)}">${escapeHtml(cfg.text || fallbackInitial)}</div>`;
+  }
+  if (cfg.type === 'icon') {
+    const bgMeta = getAvatarBgMeta(cfg.bg);
+    return `<div class="persona-avatar has-icon" style="background:${escapeHtml(bgMeta.css)};color:${escapeHtml(bgMeta.textColor)}"><span class="material-symbols-outlined" aria-hidden="true">${escapeHtml(cfg.icon)}</span></div>`;
   }
   if (cfg.type === 'emoji') {
-    const bg = getAvatarGradientCss(cfg.bg);
-    return `<div class="persona-avatar has-emoji" style="background:${escapeHtml(bg)}"><span class="avatar-emoji">${escapeHtml(cfg.emoji)}</span></div>`;
+    const bgMeta = getAvatarBgMeta(cfg.bg);
+    return `<div class="persona-avatar has-emoji" style="background:${escapeHtml(bgMeta.css)};color:${escapeHtml(bgMeta.textColor)}"><span class="avatar-emoji">${escapeHtml(cfg.emoji)}</span></div>`;
   }
-  return `<div class="persona-avatar">${escapeHtml(initial)}</div>`;
+  return `<div class="persona-avatar">${escapeHtml(fallbackInitial)}</div>`;
 }
 
 const PERSONA_DISPLAY_PRIORITY = {

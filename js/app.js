@@ -18,8 +18,8 @@ import {
   updatePersonaProfile
 } from './api.js?v=20261205-20';
 import {
-  AVATAR_EMOJIS,
-  AVATAR_GRADIENTS,
+  AVATAR_ICONS,
+  AVATAR_PASTEL_SWATCHES,
   applyAvatarToElement,
   parseAvatarConfig,
   renderExpedientes,
@@ -409,10 +409,10 @@ const avatarTabPhoto = document.getElementById('avatarTabPhoto');
 const avatarTabMonogram = document.getElementById('avatarTabMonogram');
 const avatarTabEmoji = document.getElementById('avatarTabEmoji');
 const avatarFileInput = document.getElementById('avatarFileInput');
-const avatarMonogramPalette = document.getElementById('avatarMonogramPalette');
+const avatarPastelPalette = document.getElementById('avatarPastelPalette');
+const avatarMonogramInput = document.getElementById('avatarMonogramInput');
 const avatarEmojiGrid = document.getElementById('avatarEmojiGrid');
 const avatarCustomEmoji = document.getElementById('avatarCustomEmoji');
-const avatarEmojiPalette = document.getElementById('avatarEmojiPalette');
 const btnToggleWelcomeEdit = document.getElementById('btnToggleWelcomeEdit');
 const btnToggleWelcomeEditText = document.getElementById('btnToggleWelcomeEditText');
 
@@ -433,11 +433,12 @@ function setWelcomeEditMode(enabled) {
 const avatarDraft = {
   personaId: null,
   nombre: '',
-  tab: 'monogram',
+  tab: 'emoji',
   photoDataUrl: '',
-  monogramBg: 'apple-blue',
-  emoji: '⚖️',
-  emojiBg: 'sky',
+  bg: 'pastel-slate',
+  monogramText: '',
+  icon: 'pets',
+  customEmoji: '',
   resetRequested: false
 };
 
@@ -446,16 +447,25 @@ function buildAvatarValueFromDraft() {
   if (avatarDraft.tab === 'photo') {
     return avatarDraft.photoDataUrl || '';
   }
-  if (avatarDraft.tab === 'emoji') {
+  if (avatarDraft.tab === 'monogram') {
+    const cleanText = String(avatarDraft.monogramText || '').trim().slice(0, 2).toUpperCase();
+    return JSON.stringify({
+      type: 'monogram',
+      ...(cleanText ? { text: cleanText } : {}),
+      bg: avatarDraft.bg || 'pastel-slate'
+    });
+  }
+  if (avatarDraft.customEmoji) {
     return JSON.stringify({
       type: 'emoji',
-      emoji: String(avatarDraft.emoji || '⚖️').trim() || '⚖️',
-      bg: avatarDraft.emojiBg || 'sky'
+      emoji: String(avatarDraft.customEmoji).trim(),
+      bg: avatarDraft.bg || 'pastel-slate'
     });
   }
   return JSON.stringify({
-    type: 'monogram',
-    bg: avatarDraft.monogramBg || 'apple-blue'
+    type: 'icon',
+    icon: avatarDraft.icon || 'pets',
+    bg: avatarDraft.bg || 'pastel-slate'
   });
 }
 
@@ -481,22 +491,18 @@ function renderAvatarModalUI() {
   avatarTabMonogram.classList.toggle('hidden', avatarDraft.tab !== 'monogram');
   avatarTabEmoji.classList.toggle('hidden', avatarDraft.tab !== 'emoji');
 
-  avatarMonogramPalette.innerHTML = AVATAR_GRADIENTS.map((g) => {
-    const active = g.id === avatarDraft.monogramBg ? ' active' : '';
-    return `<button type="button" class="avatar-color-swatch${active}" data-monogram-bg="${g.id}" style="background:${g.css}" title="${g.label}" aria-label="${g.label}"></button>`;
+  avatarPastelPalette.innerHTML = AVATAR_PASTEL_SWATCHES.map((g) => {
+    const active = g.id === avatarDraft.bg ? ' active' : '';
+    return `<button type="button" class="avatar-color-swatch${active}" data-swatch-bg="${g.id}" style="background:${g.css}" title="${g.label}" aria-label="${g.label}" aria-pressed="${Boolean(active)}"></button>`;
   }).join('');
 
-  avatarEmojiPalette.innerHTML = AVATAR_GRADIENTS.map((g) => {
-    const active = g.id === avatarDraft.emojiBg ? ' active' : '';
-    return `<button type="button" class="avatar-color-swatch${active}" data-emoji-bg="${g.id}" style="background:${g.css}" title="${g.label}" aria-label="${g.label}"></button>`;
+  avatarEmojiGrid.innerHTML = AVATAR_ICONS.map((ic) => {
+    const active = !avatarDraft.customEmoji && ic.id === avatarDraft.icon ? ' active' : '';
+    return `<button type="button" class="avatar-emoji-btn${active}" data-icon-choice="${ic.id}" aria-label="${ic.label}" aria-selected="${Boolean(active)}"><span class="material-symbols-outlined" aria-hidden="true">${ic.id}</span></button>`;
   }).join('');
 
-  avatarEmojiGrid.innerHTML = AVATAR_EMOJIS.map((em) => {
-    const active = em === avatarDraft.emoji ? ' active' : '';
-    return `<button type="button" class="avatar-emoji-btn${active}" data-emoji-choice="${em}">${em}</button>`;
-  }).join('');
-
-  avatarCustomEmoji.value = AVATAR_EMOJIS.includes(avatarDraft.emoji) ? '' : avatarDraft.emoji;
+  avatarMonogramInput.value = avatarDraft.monogramText;
+  avatarCustomEmoji.value = avatarDraft.customEmoji;
 }
 
 function openAvatarModal(personaId, { focusName = false } = {}) {
@@ -504,14 +510,21 @@ function openAvatarModal(personaId, { focusName = false } = {}) {
   if (!persona) return;
 
   const cfg = parseAvatarConfig(persona.avatar || '');
+  const defaultInitials = persona.nombre.trim().slice(0, 2).toUpperCase() || 'G';
   avatarDraft.personaId = persona.id;
   avatarDraft.nombre = persona.nombre;
   avatarDraft.resetRequested = false;
   avatarDraft.photoDataUrl = cfg.type === 'photo' ? cfg.src : '';
-  avatarDraft.monogramBg = cfg.type === 'monogram' ? cfg.bg : 'apple-blue';
-  avatarDraft.emoji = cfg.type === 'emoji' ? cfg.emoji : '⚖️';
-  avatarDraft.emojiBg = cfg.type === 'emoji' ? cfg.bg : 'sky';
-  avatarDraft.tab = cfg.type === 'photo' ? 'photo' : cfg.type === 'emoji' ? 'emoji' : 'monogram';
+  avatarDraft.bg = cfg.bg || 'pastel-slate';
+  avatarDraft.monogramText = cfg.type === 'monogram' && cfg.text ? cfg.text : defaultInitials;
+  avatarDraft.icon = cfg.type === 'icon' ? cfg.icon : 'pets';
+  avatarDraft.customEmoji = cfg.type === 'emoji' ? cfg.emoji : '';
+  avatarDraft.tab =
+    cfg.type === 'photo'
+      ? 'photo'
+      : cfg.type === 'monogram' || cfg.type === 'default'
+        ? 'monogram'
+        : 'emoji';
 
   avatarNameInput.value = persona.nombre;
   avatarFileInput.value = '';
@@ -1315,50 +1328,59 @@ function bindEvents() {
     }
   });
 
-  avatarMonogramPalette.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-monogram-bg]');
+  avatarPastelPalette.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-swatch-bg]');
     if (!btn) return;
-    avatarDraft.monogramBg = btn.dataset.monogramBg;
+    avatarDraft.bg = btn.dataset.swatchBg;
     avatarDraft.resetRequested = false;
     renderAvatarModalUI();
   });
 
-  avatarEmojiPalette.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-emoji-bg]');
-    if (!btn) return;
-    avatarDraft.emojiBg = btn.dataset.emojiBg;
+  avatarMonogramInput.addEventListener('input', (e) => {
+    avatarDraft.monogramText = String(e.target.value || '').toUpperCase().slice(0, 2);
     avatarDraft.resetRequested = false;
-    renderAvatarModalUI();
+    const persona = state.personas.find((p) => p.id === avatarDraft.personaId);
+    if (!persona) return;
+    const displayName = avatarDraft.nombre.trim() || persona.nombre;
+    applyAvatarToElement(
+      avatarPreviewCircle,
+      { ...persona, nombre: displayName },
+      buildAvatarValueFromDraft()
+    );
   });
 
   avatarEmojiGrid.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-emoji-choice]');
+    const btn = e.target.closest('[data-icon-choice]');
     if (!btn) return;
-    avatarDraft.emoji = btn.dataset.emojiChoice;
+    avatarDraft.icon = btn.dataset.iconChoice;
+    avatarDraft.customEmoji = '';
     avatarDraft.resetRequested = false;
     renderAvatarModalUI();
   });
 
   avatarCustomEmoji.addEventListener('input', (e) => {
     const val = String(e.target.value || '').trim();
-    if (val) {
-      avatarDraft.emoji = val;
-      avatarDraft.resetRequested = false;
-      applyAvatarToElement(
-        avatarPreviewCircle,
-        state.personas.find((p) => p.id === avatarDraft.personaId),
-        buildAvatarValueFromDraft()
-      );
-      avatarEmojiGrid.querySelectorAll('.avatar-emoji-btn').forEach((b) => b.classList.remove('active'));
+    avatarDraft.customEmoji = val;
+    avatarDraft.resetRequested = false;
+    const persona = state.personas.find((p) => p.id === avatarDraft.personaId);
+    if (persona) {
+      applyAvatarToElement(avatarPreviewCircle, persona, buildAvatarValueFromDraft());
     }
+    avatarEmojiGrid.querySelectorAll('.avatar-emoji-btn').forEach((b) => {
+      b.classList.toggle('active', !val && b.dataset.iconChoice === avatarDraft.icon);
+    });
   });
 
   document.getElementById('btnResetAvatar').addEventListener('click', () => {
+    const persona = state.personas.find((p) => p.id === avatarDraft.personaId);
     avatarDraft.resetRequested = true;
     avatarDraft.photoDataUrl = '';
+    avatarDraft.customEmoji = '';
+    avatarDraft.icon = 'pets';
+    avatarDraft.bg = 'pastel-slate';
     avatarDraft.tab = 'monogram';
-    avatarDraft.monogramBg = 'apple-blue';
-    const persona = state.personas.find((p) => p.id === avatarDraft.personaId);
+    avatarDraft.monogramText = (persona?.nombre || 'G').trim().slice(0, 2).toUpperCase();
+    renderAvatarModalUI();
     if (persona) {
       applyAvatarToElement(avatarPreviewCircle, persona, '');
     }
