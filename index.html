@@ -705,7 +705,7 @@
   <div class="backdrop hidden" id="avatarBackdrop" aria-hidden="true"></div>
   <div class="mini-modal avatar-modal hidden" id="avatarModal" role="dialog" aria-modal="true" aria-labelledby="avatarModalTitle">
     <div class="mini-modal-header">
-      <h2 id="avatarModalTitle">Personalizar avatar</h2>
+      <h2 id="avatarModalTitle">Editar perfil</h2>
       <button type="button" class="btn-icon-close" id="btnCloseAvatarModal" aria-label="Cerrar">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
           <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -717,6 +717,17 @@
       <div class="avatar-preview-stage">
         <div class="avatar-preview-circle" id="avatarPreviewCircle">G</div>
         <div class="avatar-preview-name" id="avatarPreviewName">Gabriel</div>
+      </div>
+
+      <div class="avatar-name-edit-row">
+        <label for="avatarNameInput" class="avatar-section-label">Nombre del encargado</label>
+        <input
+          type="text"
+          id="avatarNameInput"
+          class="avatar-name-input"
+          maxlength="40"
+          placeholder="Ej: Gabriel"
+        />
       </div>
 
       <div class="mode-segmented avatar-segmented" id="avatarModeSegmented" role="tablist" aria-label="Tipo de avatar">
@@ -763,7 +774,7 @@
         <button type="button" class="btn-avatar-reset" id="btnResetAvatar">Restablecer</button>
         <div class="avatar-footer-actions">
           <button type="button" class="btn-secondary" id="btnCancelAvatar">Cancelar</button>
-          <button type="button" class="btn-primary" id="btnSaveAvatar">Guardar avatar</button>
+          <button type="button" class="btn-primary" id="btnSaveAvatar">Guardar cambios</button>
         </div>
       </div>
     </div>

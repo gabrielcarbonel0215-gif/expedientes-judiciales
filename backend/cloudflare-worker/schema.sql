@@ -47,10 +47,11 @@ VALUES ('Gabriel', '2026-12-05T00:00:00.000Z', 0);
 
 CREATE TABLE IF NOT EXISTS grupos (
   nombre TEXT PRIMARY KEY,
+  encargado TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
   deleted INTEGER NOT NULL DEFAULT 0
 );
 
-INSERT OR IGNORE INTO grupos (nombre, created_at, deleted)
-VALUES ('AVITRASA', '2026-12-05T00:00:00.000Z', 0),
-       ('Carpetas Fiscales', '2026-12-05T00:00:01.000Z', 0);
+INSERT OR IGNORE INTO grupos (nombre, encargado, created_at, deleted)
+VALUES ('AVITRASA', 'adriana', '2026-12-05T00:00:00.000Z', 0),
+       ('Carpetas Fiscales', '', '2026-12-05T00:00:01.000Z', 0);

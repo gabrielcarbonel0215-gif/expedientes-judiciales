@@ -150,7 +150,23 @@ export function renderPersonasGrid(personas, allExpedientes) {
               </svg>
             </button>
           </div>
-          <h3 class="persona-name">${escapeHtml(p.nombre)}</h3>
+          <div class="persona-name-row">
+            <h3 class="persona-name">${escapeHtml(p.nombre)}</h3>
+            <button
+              type="button"
+              class="btn-edit-persona-name"
+              data-action="edit-persona-name"
+              data-persona-id="${escapeHtml(p.id)}"
+              data-persona-name="${escapeHtml(p.nombre)}"
+              title="Editar nombre"
+              aria-label="Editar nombre de ${escapeHtml(p.nombre)}"
+            >
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 20h9"></path>
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+              </svg>
+            </button>
+          </div>
           <span class="persona-count-pill">${label}</span>
         </div>
       `;

@@ -228,10 +228,17 @@ async function fetchActivePersonas(db) {
 }
 
 async function fetchActiveGrupos(db) {
-  const { results } = await db
-    .prepare('SELECT nombre, created_at, deleted FROM grupos WHERE deleted = 0 ORDER BY created_at ASC')
-    .all();
-  return results || [];
+  try {
+    const { results } = await db
+      .prepare('SELECT nombre, encargado, created_at, deleted FROM grupos WHERE deleted = 0 ORDER BY created_at ASC')
+      .all();
+    return results || [];
+  } catch {
+    const { results } = await db
+      .prepare('SELECT nombre, created_at, deleted FROM grupos WHERE deleted = 0 ORDER BY created_at ASC')
+      .all();
+    return results || [];
+  }
 }
 
 async function handleGetGrupos(env, origin) {
@@ -260,8 +267,8 @@ async function handleUpsertGrupos(request, env, origin) {
   }
 
   const { results: existingRows } = await env.DB.prepare(
-    'SELECT nombre, created_at, deleted FROM grupos'
-  ).all();
+    'SELECT nombre, encargado, created_at, deleted FROM grupos'
+  ).all().catch(() => env.DB.prepare('SELECT nombre, created_at, deleted FROM grupos').all());
 
   const byLower = new Map();
   for (const row of existingRows || []) {
@@ -276,13 +283,17 @@ async function handleUpsertGrupos(request, env, origin) {
     const existing = byLower.get(cleanName.toLowerCase());
     const canonicalName = existing ? existing.nombre : cleanName;
     const createdAt = existing?.created_at || normalizeIsoTimestamp(raw?.created_at);
+    const encargado =
+      cleanName.toLowerCase() === 'avitrasa'
+        ? 'adriana'
+        : String(raw?.encargado ?? existing?.encargado ?? '').trim().toLowerCase();
 
     statements.push(
       env.DB.prepare(
-        `INSERT INTO grupos (nombre, created_at, deleted)
-         VALUES (?, ?, 0)
-         ON CONFLICT(nombre) DO UPDATE SET deleted = 0`
-      ).bind(canonicalName, createdAt)
+        `INSERT INTO grupos (nombre, encargado, created_at, deleted)
+         VALUES (?, ?, ?, 0)
+         ON CONFLICT(nombre) DO UPDATE SET deleted = 0, encargado = COALESCE(NULLIF(excluded.encargado, ''), grupos.encargado)`
+      ).bind(canonicalName, encargado, createdAt)
     );
   }
 
@@ -352,6 +363,62 @@ async function handleUpsertPersonas(request, env, origin) {
 
   if (statements.length) {
     await env.DB.batch(statements);
+  }
+
+  const personas = await fetchActivePersonas(env.DB);
+  return jsonResponse({ ok: true, data: personas }, 200, origin);
+}
+
+async function handleRenamePersona(request, env, origin) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ ok: false, error: 'JSON inválido' }, 400, origin);
+  }
+
+  const oldNombre = String(body?.oldNombre || '').trim();
+  const newNombre = String(body?.newNombre || '').trim();
+  if (!oldNombre || !newNombre) {
+    return jsonResponse({ ok: false, error: 'Se requieren "oldNombre" y "newNombre"' }, 400, origin);
+  }
+
+  const oldLower = oldNombre.toLowerCase();
+  const newLower = newNombre.toLowerCase();
+  const nowIso = new Date().toISOString();
+
+  const { results: existingRows } = await env.DB.prepare(
+    'SELECT nombre, created_at, deleted, avatar FROM personas WHERE LOWER(TRIM(nombre)) = ?'
+  )
+    .bind(oldLower)
+    .all();
+
+  const oldRow = existingRows?.[0];
+  const avatarValue = Object.prototype.hasOwnProperty.call(body, 'avatar')
+    ? String(body.avatar || '').slice(0, 65536)
+    : (oldRow?.avatar || '');
+  const createdAt = oldRow?.created_at || normalizeIsoTimestamp(body?.created_at);
+
+  if (oldLower === newLower) {
+    await env.DB.prepare(
+      `INSERT INTO personas (nombre, created_at, deleted, avatar)
+       VALUES (?, ?, 0, ?)
+       ON CONFLICT(nombre) DO UPDATE SET nombre = excluded.nombre, deleted = 0, avatar = excluded.avatar`
+    )
+      .bind(newNombre, createdAt, avatarValue)
+      .run();
+  } else {
+    await env.DB.batch([
+      env.DB.prepare('UPDATE personas SET deleted = 1 WHERE LOWER(TRIM(nombre)) = ?').bind(oldLower),
+      env.DB.prepare(
+        `INSERT INTO personas (nombre, created_at, deleted, avatar)
+         VALUES (?, ?, 0, ?)
+         ON CONFLICT(nombre) DO UPDATE SET deleted = 0, avatar = excluded.avatar`
+      ).bind(newNombre, createdAt, avatarValue),
+      env.DB.prepare(
+        'UPDATE expedientes SET encargado = ?, updated_at = ? WHERE deleted = 0 AND LOWER(TRIM(encargado)) = ?'
+      ).bind(newLower, nowIso, oldLower)
+    ]);
   }
 
   const personas = await fetchActivePersonas(env.DB);
@@ -672,6 +739,10 @@ export default {
 
       if (request.method === 'POST' && pathname === '/api/personas') {
         return await handleUpsertPersonas(request, env, origin);
+      }
+
+      if (request.method === 'POST' && pathname === '/api/personas/rename') {
+        return await handleRenamePersona(request, env, origin);
       }
 
       if (

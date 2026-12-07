@@ -9,7 +9,10 @@ const GRUPOS_OUTBOX_KEY = 'expedientes_grupos_outbox_v1';
 const LEGACY_STORAGE_KEYS = ['expedientes_judiciales_v1', 'expedientes_cloud_config_v1'];
 const PERSONAS_KEY = 'expedientes_personas_v1';
 const GRUPOS_KEY = 'expedientes_grupos_v1';
-const DEFAULT_GRUPOS = ['AVITRASA', 'Carpetas Fiscales'];
+const DEFAULT_GRUPOS = [
+  { nombre: 'AVITRASA', encargado: 'adriana' },
+  { nombre: 'Carpetas Fiscales', encargado: '' }
+];
 
 // Limpia claves antiguas
 LEGACY_STORAGE_KEYS.forEach((legacyKey) => {
@@ -214,6 +217,10 @@ function queuePersonaMutation(action, nombre, createdAt = null, extra = {}) {
 }
 
 export async function updatePersonaAvatar(personaId, avatarValue) {
+  return updatePersonaProfile(personaId, { avatar: avatarValue });
+}
+
+export async function updatePersonaProfile(personaId, { nombre, avatar } = {}) {
   const targetNorm = normalizePersonaId(personaId);
   const personas = fetchPersonas();
   const target = personas.find(
@@ -223,11 +230,118 @@ export async function updatePersonaAvatar(personaId, avatarValue) {
     throw new Error('Perfil no encontrado.');
   }
 
-  target.avatar = typeof avatarValue === 'string' ? avatarValue : '';
+  const oldName = target.nombre;
+  const oldId = target.id;
+  const cleanNewName = typeof nombre === 'string' ? nombre.trim() : oldName;
+  if (!cleanNewName) {
+    throw new Error('El nombre no puede estar vacío.');
+  }
+
+  const newId = normalizePersonaId(cleanNewName);
+  const collision = personas.find(
+    (p) => p !== target && (p.id === newId || normalizePersonaId(p.nombre) === newId)
+  );
+  if (collision) {
+    throw new Error(`Ya existe un perfil llamado "${collision.nombre}".`);
+  }
+
+  const hasAvatar = avatar !== undefined;
+  const nextAvatar = hasAvatar ? (typeof avatar === 'string' ? avatar : '') : (target.avatar || '');
+  const nowIso = new Date().toISOString();
+
+  target.nombre = cleanNewName;
+  target.id = newId;
+  if (hasAvatar) {
+    target.avatar = nextAvatar;
+  }
   writePersonasLocal(personas);
 
-  queuePersonaMutation('upsert', target.nombre, target.created_at, { avatar: target.avatar });
-  await pushPendingChanges('Guardando avatar...');
+  if (oldId === newId) {
+    queuePersonaMutation('upsert', target.nombre, target.created_at, {
+      ...(hasAvatar ? { avatar: target.avatar } : {})
+    });
+    await pushPendingChanges('Guardando perfil...');
+    return target;
+  }
+
+  // Reasignar expedientes locales al nuevo encargado
+  const localRecords = readLocal();
+  const movedRecords = [];
+  const nextRecords = localRecords.map((item) => {
+    if (normalizePersonaId(item.encargado) === oldId) {
+      const updated = { ...item, encargado: newId, updated_at: nowIso };
+      movedRecords.push(updated);
+      return updated;
+    }
+    return item;
+  });
+  if (movedRecords.length > 0) {
+    writeLocal(nextRecords);
+  }
+
+  // Reasignar propiedad de secciones locales
+  const currentGrupos = fetchGrupos();
+  let gruposChanged = false;
+  const nextGrupos = currentGrupos.map((g) => {
+    if (g.encargado && normalizePersonaId(g.encargado) === oldId) {
+      gruposChanged = true;
+      return { ...g, encargado: newId };
+    }
+    return g;
+  });
+  if (gruposChanged) {
+    localStorage.setItem(GRUPOS_KEY, JSON.stringify(nextGrupos));
+  }
+
+  // Sincronizar con Cloudflare Worker
+  try {
+    await runQueuedCloudTask(async () => {
+      emitSyncState({ mode: 'syncing', message: 'Actualizando perfil...' });
+      try {
+        await workerFetch('/api/personas/rename', {
+          method: 'POST',
+          body: {
+            oldNombre: oldName,
+            newNombre: cleanNewName,
+            avatar: nextAvatar,
+            created_at: target.created_at || nowIso
+          }
+        });
+      } catch (err) {
+        if (err?.status === 404) {
+          await workerFetch('/api/personas', {
+            method: 'POST',
+            body: {
+              personas: [{ nombre: cleanNewName, created_at: target.created_at || nowIso, avatar: nextAvatar }]
+            }
+          });
+          if (movedRecords.length > 0) {
+            await workerFetch('/api/sync', {
+              method: 'POST',
+              body: { records: movedRecords }
+            });
+          }
+          await workerFetch('/api/personas/delete', {
+            method: 'POST',
+            body: { nombre: oldName }
+          });
+        } else {
+          throw err;
+        }
+      }
+      emitSyncState({ mode: 'synced', message: 'En línea', lastSyncAt: new Date().toISOString() });
+    });
+  } catch {
+    // Si falla la red, encolar en outbox local para próximo sync
+    const outbox = readOutbox();
+    for (const rec of movedRecords) {
+      outbox[rec.id] = rec;
+    }
+    writeOutbox(outbox);
+    queuePersonaMutation('upsert', cleanNewName, target.created_at, { avatar: nextAvatar });
+    emitSyncState({ mode: 'pending', message: 'Pendiente' });
+  }
+
   return target;
 }
 
@@ -258,35 +372,95 @@ export async function createPersona({ nombre, rol }) {
   return newPersona;
 }
 
+function normalizeGrupoEntry(raw) {
+  if (typeof raw === 'string') {
+    const clean = raw.trim();
+    if (!clean) return null;
+    const lower = clean.toLowerCase();
+    return {
+      nombre: clean,
+      encargado: lower === 'avitrasa' ? 'adriana' : '',
+      created_at: ''
+    };
+  }
+  if (!raw || typeof raw !== 'object') return null;
+  const clean = String(raw.nombre || '').trim();
+  if (!clean) return null;
+  const lower = clean.toLowerCase();
+  const rawEncargado = raw.encargado ? normalizePersonaId(raw.encargado) : '';
+  return {
+    nombre: clean,
+    encargado: lower === 'avitrasa' ? 'adriana' : lower === 'carpetas fiscales' ? '' : rawEncargado,
+    created_at: raw.created_at || ''
+  };
+}
+
 export function fetchGrupos() {
   const stored = localStorage.getItem(GRUPOS_KEY);
   if (stored === null) {
     localStorage.setItem(GRUPOS_KEY, JSON.stringify(DEFAULT_GRUPOS));
-    return [...DEFAULT_GRUPOS];
+    return DEFAULT_GRUPOS.map((g) => ({ ...g }));
   }
   try {
     const parsed = JSON.parse(stored);
-    return Array.isArray(parsed) ? parsed : [...DEFAULT_GRUPOS];
+    if (!Array.isArray(parsed)) return DEFAULT_GRUPOS.map((g) => ({ ...g }));
+    return parsed.map(normalizeGrupoEntry).filter(Boolean);
   } catch {
-    return [...DEFAULT_GRUPOS];
+    return DEFAULT_GRUPOS.map((g) => ({ ...g }));
   }
 }
 
-export async function createGrupo(nombre) {
+export function getGruposForPersona(gruposList, personaId) {
+  const normUser = personaId ? normalizePersonaId(personaId) : '';
+  const list = Array.isArray(gruposList) ? gruposList : fetchGrupos();
+  return list
+    .map(normalizeGrupoEntry)
+    .filter(Boolean)
+    .filter((g) => {
+      const lower = g.nombre.toLowerCase();
+      if (lower === 'avitrasa') {
+        return normUser === 'adriana';
+      }
+      if (g.encargado) {
+        return normUser && normalizePersonaId(g.encargado) === normUser;
+      }
+      return true;
+    })
+    .map((g) => g.nombre);
+}
+
+export async function createGrupo(nombre, personaId = null) {
   const cleanName = String(nombre || '').trim();
   if (!cleanName) return null;
 
-  const grupos = fetchGrupos();
-  const existing = grupos.find((g) => g.toLowerCase() === cleanName.toLowerCase());
-  if (existing) return existing;
+  const ownerId =
+    cleanName.toLowerCase() === 'avitrasa'
+      ? 'adriana'
+      : cleanName.toLowerCase() === 'carpetas fiscales'
+        ? ''
+        : personaId
+          ? normalizePersonaId(personaId)
+          : '';
 
-  grupos.push(cleanName);
+  const grupos = fetchGrupos();
+  const existing = grupos.find((g) => g.nombre.toLowerCase() === cleanName.toLowerCase());
+  if (existing) {
+    if (ownerId && !existing.encargado) {
+      existing.encargado = ownerId;
+      localStorage.setItem(GRUPOS_KEY, JSON.stringify(grupos));
+    }
+    return existing.nombre;
+  }
+
+  const nowIso = new Date().toISOString();
+  grupos.push({ nombre: cleanName, encargado: ownerId, created_at: nowIso });
   localStorage.setItem(GRUPOS_KEY, JSON.stringify(grupos));
 
   const outbox = readGruposOutbox();
   outbox[cleanName.toLowerCase()] = {
     nombre: cleanName,
-    created_at: new Date().toISOString()
+    encargado: ownerId,
+    created_at: nowIso
   };
   writeGruposOutbox(outbox);
 
@@ -295,18 +469,28 @@ export async function createGrupo(nombre) {
 }
 
 function reconcileGruposFromServer(serverGrupos) {
+  const localByLower = new Map();
+  for (const lg of fetchGrupos()) {
+    localByLower.set(lg.nombre.toLowerCase(), lg);
+  }
+
   const byLower = new Map();
-  for (const g of DEFAULT_GRUPOS) {
-    byLower.set(g.toLowerCase(), g);
+  for (const dg of DEFAULT_GRUPOS) {
+    byLower.set(dg.nombre.toLowerCase(), { ...dg, created_at: '' });
   }
   for (const sg of serverGrupos || []) {
-    const clean = String(sg?.nombre || '').trim();
-    if (clean) byLower.set(clean.toLowerCase(), clean);
+    const norm = normalizeGrupoEntry(sg);
+    if (!norm) continue;
+    const localMatch = localByLower.get(norm.nombre.toLowerCase());
+    if (!norm.encargado && localMatch?.encargado) {
+      norm.encargado = localMatch.encargado;
+    }
+    byLower.set(norm.nombre.toLowerCase(), norm);
   }
   for (const pending of Object.values(readGruposOutbox())) {
-    const clean = String(pending?.nombre || '').trim();
-    if (clean && !byLower.has(clean.toLowerCase())) {
-      byLower.set(clean.toLowerCase(), clean);
+    const norm = normalizeGrupoEntry(pending);
+    if (norm) {
+      byLower.set(norm.nombre.toLowerCase(), norm);
     }
   }
   const next = Array.from(byLower.values());
@@ -645,6 +829,7 @@ async function flushGruposOutboxInternal() {
     body: {
       grupos: entries.map(([, entry]) => ({
         nombre: entry.nombre,
+        encargado: entry.encargado || '',
         created_at: entry.created_at
       }))
     }
