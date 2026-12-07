@@ -1,4 +1,4 @@
-import { detectEspecialidad, generateId } from './utils.js?v=20261205-13';
+import { detectEspecialidad, generateId, normalizeExpedienteKey } from './utils.js?v=20261207-4';
 
 export const DEFAULT_WORKER_URL = 'https://expedientes-judiciales-api.savialex.workers.dev';
 
@@ -1026,6 +1026,30 @@ export async function deleteExpediente(id) {
   return { synced: true };
 }
 
+export async function deleteMultipleExpedientes(ids) {
+  const targetIds = new Set((ids || []).filter(Boolean));
+  if (!targetIds.size) return { records: readLocal(), synced: true };
+
+  const items = readLocal();
+  const nowIso = new Date().toISOString();
+  const toDelete = items.filter((item) => targetIds.has(item.id));
+  const remaining = items.filter((item) => !targetIds.has(item.id));
+  writeLocal(remaining);
+
+  if (toDelete.length > 0) {
+    const tombstones = toDelete.map((item) => ({
+      ...item,
+      deleted: 1,
+      updated_at: nowIso
+    }));
+    queueOutboxRecords(tombstones);
+    const pushResult = await pushPendingChanges('Limpiando duplicados...');
+    return { records: readLocal(), ...pushResult };
+  }
+
+  return { records: remaining, synced: true };
+}
+
 export async function clearExpedientesForPersona(personaId) {
   const targetId = normalizePersonaId(personaId);
   const all = readLocal();
@@ -1066,6 +1090,17 @@ export async function bulkImportExpedientes(importedRecords, { personaId, mode }
     )
   );
 
+  const dedupedIncoming = [];
+  const seenKeys = new Set();
+  for (const rec of normalizedIncoming) {
+    const key = normalizeExpedienteKey(rec.expediente);
+    if (key) {
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+    }
+    dedupedIncoming.push(rec);
+  }
+
   const current = readLocal();
   const changedForCloud = [];
   let next = [];
@@ -1080,15 +1115,15 @@ export async function bulkImportExpedientes(importedRecords, { personaId, mode }
 
     const existingByExp = new Map();
     for (const item of existingForPersona) {
-      const key = item.expediente.toLowerCase();
+      const key = normalizeExpedienteKey(item.expediente);
       if (key && !existingByExp.has(key)) {
         existingByExp.set(key, item);
       }
     }
 
     const keptIds = new Set();
-    const replacedRecords = normalizedIncoming.map((rec) => {
-      const key = rec.expediente.toLowerCase();
+    const replacedRecords = dedupedIncoming.map((rec) => {
+      const key = normalizeExpedienteKey(rec.expediente);
       const prev = key ? existingByExp.get(key) : null;
       if (prev) {
         keptIds.add(prev.id);
@@ -1104,16 +1139,34 @@ export async function bulkImportExpedientes(importedRecords, { personaId, mode }
     }
     changedForCloud.push(...replacedRecords);
     next = [...replacedRecords, ...others];
+  } else if (mode === 'skip') {
+    next = [...current];
+    const existingKeys = new Set(
+      current
+        .filter((item) => normalizePersonaId(item.encargado) === targetPersona)
+        .map((item) => normalizeExpedienteKey(item.expediente))
+        .filter(Boolean)
+    );
+
+    for (const incoming of dedupedIncoming) {
+      const key = normalizeExpedienteKey(incoming.expediente);
+      if (key && existingKeys.has(key)) {
+        continue;
+      }
+      if (key) existingKeys.add(key);
+      next.unshift(incoming);
+      changedForCloud.push(incoming);
+    }
   } else {
     next = [...current];
 
-    for (const incoming of normalizedIncoming) {
-      const key = incoming.expediente.toLowerCase();
+    for (const incoming of dedupedIncoming) {
+      const key = normalizeExpedienteKey(incoming.expediente);
       const existingIdx = key
         ? next.findIndex(
             (item) =>
               normalizePersonaId(item.encargado) === targetPersona &&
-              item.expediente.toLowerCase() === key
+              normalizeExpedienteKey(item.expediente) === key
           )
         : -1;
 

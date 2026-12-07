@@ -1,4 +1,4 @@
-import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getEspecialidadMeta, matchesGrupoSection } from './utils.js?v=20261205-20';
+import { buildWhatsAppUrl, ESPECIALIDADES, escapeHtml, getCompletenessScore, getEspecialidadMeta, matchesGrupoSection } from './utils.js?v=20261207-4';
 
 export const AVATAR_PASTEL_SWATCHES = [
   { id: 'pastel-sky', label: 'Azul cielo', css: '#DCE9FF', textColor: '#191B23' },
@@ -548,6 +548,92 @@ export function renderExpedientes(
 }
 
 let toastTimer = null;
+
+function formatUpdatedDateLabel(iso) {
+  if (!iso) return 'Sin fecha';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Sin fecha';
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  return `${dd}/${mm}/${yyyy}`;
+}
+
+export function renderDuplicatesModal(groups, { isReadOnly = true } = {}) {
+  const container = document.getElementById('duplicatesListContainer');
+  const cleanAllBtn = document.getElementById('btnCleanAllDuplicates');
+  const subtitle = document.getElementById('duplicatesModalSubtitle');
+
+  if (!groups.length) {
+    if (cleanAllBtn) cleanAllBtn.classList.add('hidden');
+    if (subtitle) subtitle.textContent = 'No hay expedientes duplicados en este perfil';
+    container.innerHTML = `
+      <div class="duplicates-empty">
+        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+        <p>¡Todo limpio! No se encontraron expedientes repetidos.</p>
+      </div>
+    `;
+    return;
+  }
+
+  const totalExtra = groups.reduce((acc, g) => acc + (g.items.length - 1), 0);
+  if (subtitle) {
+    subtitle.textContent = `${groups.length} ${groups.length === 1 ? 'expediente repetido' : 'expedientes repetidos'} · ${totalExtra} ${totalExtra === 1 ? 'copia extra' : 'copias extras'}`;
+  }
+  if (cleanAllBtn) {
+    cleanAllBtn.classList.toggle('hidden', isReadOnly);
+  }
+
+  container.innerHTML = groups
+    .map((group) => {
+      const copiesHtml = group.items
+        .map((item, idx) => {
+          const isBest = idx === 0;
+          const score = getCompletenessScore(item);
+          const statusLabel = item.archivado ? 'Archivado' : 'Activo';
+          const revLabel = item.revisado ? `Revisado${item.fecha_revision ? ` (${escapeHtml(item.fecha_revision)})` : ''}` : 'Sin revisar';
+          const updatedLabel = formatUpdatedDateLabel(item.updated_at);
+          const partes = [item.demandante, item.demandado].filter(Boolean).join(' vs. ') || 'Sin partes registradas';
+
+          return `
+            <div class="dup-copy-card${isBest ? ' is-best' : ''}">
+              <div class="dup-copy-top">
+                <div class="dup-copy-badges">
+                  ${isBest ? '<span class="dup-badge dup-badge-best">Más completo</span>' : ''}
+                  <span class="dup-badge">${escapeHtml(item.especialidad || 'Otros')}</span>
+                  <span class="dup-badge ${item.archivado ? 'dup-badge-archived' : 'dup-badge-active'}">${statusLabel}</span>
+                  <span class="dup-badge">${revLabel}</span>
+                </div>
+                ${
+                  !isReadOnly
+                    ? `<button type="button" class="btn-delete-dup-copy" data-action="delete-dup-copy" data-id="${escapeHtml(item.id)}">Eliminar copia</button>`
+                    : ''
+                }
+              </div>
+              <div class="dup-copy-meta">
+                <div><strong>Materia:</strong> ${escapeHtml(item.materia || '—')}</div>
+                <div><strong>Partes:</strong> ${escapeHtml(partes)}</div>
+                <div><strong>Última res.:</strong> ${escapeHtml(item.ultima_resolucion || '—')} · <strong>Act.:</strong> ${updatedLabel} · <strong>Campos:</strong> ${score}/7</div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      return `
+        <section class="dup-group-card">
+          <header class="dup-group-header">
+            <span class="dup-group-code">${escapeHtml(group.expediente)}</span>
+            <span class="dup-group-count">${group.items.length} copias</span>
+          </header>
+          <div class="dup-group-copies">
+            ${copiesHtml}
+          </div>
+        </section>
+      `;
+    })
+    .join('');
+}
 
 export function showToast(message) {
   const toast = document.getElementById('toast');

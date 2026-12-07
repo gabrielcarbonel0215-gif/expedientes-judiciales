@@ -115,6 +115,14 @@ const COMPLETENESS_FIELDS = [
   'ultima_resolucion'
 ];
 
+export function normalizeExpedienteKey(texto) {
+  return String(texto || '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
 export function getCompletenessScore(item) {
   let score = 0;
   for (const field of COMPLETENESS_FIELDS) {
@@ -123,6 +131,73 @@ export function getCompletenessScore(item) {
     }
   }
   return score;
+}
+
+function parseTimestampMs(val) {
+  const ms = Date.parse(val || '');
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+export function findDuplicateGroups(records) {
+  const buckets = new Map();
+  for (const item of records || []) {
+    const key = normalizeExpedienteKey(item?.expediente);
+    if (!key) continue;
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(item);
+  }
+
+  const groups = [];
+  let extraCount = 0;
+  for (const [key, items] of buckets.entries()) {
+    if (items.length < 2) continue;
+    const sorted = [...items].sort((a, b) => {
+      const scoreDiff = getCompletenessScore(b) - getCompletenessScore(a);
+      if (scoreDiff !== 0) return scoreDiff;
+      return parseTimestampMs(b.updated_at) - parseTimestampMs(a.updated_at);
+    });
+    extraCount += sorted.length - 1;
+    groups.push({
+      key,
+      expediente: sorted[0].expediente,
+      items: sorted
+    });
+  }
+
+  return { groups, extraCount };
+}
+
+export function analyzeImportDuplicates(incomingRecords, existingRecords) {
+  const existingKeys = new Set();
+  for (const item of existingRecords || []) {
+    const key = normalizeExpedienteKey(item?.expediente);
+    if (key) existingKeys.add(key);
+  }
+
+  const seenInFile = new Set();
+  let newCount = 0;
+  let existingCount = 0;
+  let internalDupCount = 0;
+
+  for (const rec of incomingRecords || []) {
+    const key = normalizeExpedienteKey(rec?.expediente);
+    if (!key) {
+      newCount += 1;
+      continue;
+    }
+    if (seenInFile.has(key)) {
+      internalDupCount += 1;
+      continue;
+    }
+    seenInFile.add(key);
+    if (existingKeys.has(key)) {
+      existingCount += 1;
+    } else {
+      newCount += 1;
+    }
+  }
+
+  return { newCount, existingCount, internalDupCount };
 }
 
 export function getTodayFormatted() {
