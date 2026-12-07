@@ -166,7 +166,7 @@ export function renderPersonasGrid(personas, allExpedientes) {
       const label = count === 1 ? '1 expediente' : `${count} expedientes`;
 
       return `
-        <div class="persona-card" role="button" tabindex="0" data-persona-id="${escapeHtml(p.id)}">
+        <article class="persona-card" role="button" tabindex="0" data-persona-id="${escapeHtml(p.id)}">
           <button
             type="button"
             class="btn-delete-persona"
@@ -176,10 +176,7 @@ export function renderPersonasGrid(personas, allExpedientes) {
             title="Eliminar perfil"
             aria-label="Eliminar perfil de ${escapeHtml(p.nombre)}"
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="3 6 5 6 21 6"></polyline>
-              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-            </svg>
+            <span class="material-symbols-outlined" aria-hidden="true">delete</span>
           </button>
           <div class="persona-avatar-wrap">
             ${renderPersonaAvatarMarkup(p)}
@@ -192,44 +189,40 @@ export function renderPersonasGrid(personas, allExpedientes) {
               title="Personalizar avatar"
               aria-label="Personalizar avatar de ${escapeHtml(p.nombre)}"
             >
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 20h9"></path>
-                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-              </svg>
+              <span class="material-symbols-outlined" aria-hidden="true">edit</span>
             </button>
           </div>
-          <div class="persona-name-row">
-            <h3 class="persona-name">${escapeHtml(p.nombre)}</h3>
-            <button
-              type="button"
-              class="btn-edit-persona-name"
-              data-action="edit-persona-name"
-              data-persona-id="${escapeHtml(p.id)}"
-              data-persona-name="${escapeHtml(p.nombre)}"
-              title="Editar nombre"
-              aria-label="Editar nombre de ${escapeHtml(p.nombre)}"
-            >
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 20h9"></path>
-                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-              </svg>
-            </button>
+          <div class="persona-meta-stack">
+            <div class="persona-name-row">
+              <h2 class="persona-name">${escapeHtml(p.nombre)}</h2>
+              <button
+                type="button"
+                class="btn-edit-persona-name"
+                data-action="edit-persona-name"
+                data-persona-id="${escapeHtml(p.id)}"
+                data-persona-name="${escapeHtml(p.nombre)}"
+                title="Editar nombre"
+                aria-label="Editar nombre de ${escapeHtml(p.nombre)}"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+              </button>
+            </div>
+            <span class="persona-count-pill">${label}</span>
           </div>
-          <span class="persona-count-pill">${label}</span>
-        </div>
+        </article>
       `;
     })
     .join('');
 
   const addCardHtml = `
-    <button type="button" class="persona-card" id="btnOpenAddPersona">
-      <div class="persona-avatar persona-avatar-add" aria-hidden="true">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-          <line x1="12" y1="5" x2="12" y2="19"></line>
-          <line x1="5" y1="12" x2="19" y2="12"></line>
-        </svg>
-      </div>
-      <span class="persona-name persona-name-add">Agregar persona</span>
+    <button type="button" class="persona-card persona-card-add" id="btnOpenAddPersona">
+      <span class="persona-add-icon" aria-hidden="true">
+        <span class="material-symbols-outlined">person_add</span>
+      </span>
+      <span class="persona-add-copy">
+        <span class="persona-add-title">Agregar persona</span>
+        <span class="persona-add-subtitle">Crea un nuevo perfil para el equipo</span>
+      </span>
     </button>
   `;
 
@@ -250,9 +243,10 @@ export function renderSidebar(
   ESPECIALIDADES.forEach((esp) => {
     counts[esp.name] = 0;
   });
+
   activeItems.forEach((item) => {
-    const key = counts[item.especialidad] !== undefined ? item.especialidad : 'Otros';
-    counts[key] += 1;
+    const meta = getEspecialidadMeta(item.especialidad);
+    counts[meta.name] = (counts[meta.name] || 0) + 1;
   });
 
   const isAllActive = !activeGrupo && activeEspecialidad === 'Todas';

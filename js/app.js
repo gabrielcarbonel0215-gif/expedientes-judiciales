@@ -27,7 +27,7 @@ import {
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261205-20';
+} from './ui.js?v=20261207-2';
 import {
   buildWhatsAppUrl,
   detectEspecialidad,
@@ -414,6 +414,7 @@ const avatarMonogramInput = document.getElementById('avatarMonogramInput');
 const avatarEmojiGrid = document.getElementById('avatarEmojiGrid');
 const avatarCustomEmoji = document.getElementById('avatarCustomEmoji');
 const btnToggleWelcomeEdit = document.getElementById('btnToggleWelcomeEdit');
+const btnToggleWelcomeEditIcon = document.getElementById('btnToggleWelcomeEditIcon');
 const btnToggleWelcomeEditText = document.getElementById('btnToggleWelcomeEditText');
 
 let welcomeEditMode = false;
@@ -424,6 +425,9 @@ function setWelcomeEditMode(enabled) {
   if (btnToggleWelcomeEdit) {
     btnToggleWelcomeEdit.classList.toggle('is-active', welcomeEditMode);
     btnToggleWelcomeEdit.setAttribute('aria-pressed', String(welcomeEditMode));
+  }
+  if (btnToggleWelcomeEditIcon) {
+    btnToggleWelcomeEditIcon.textContent = welcomeEditMode ? 'check' : 'edit';
   }
   if (btnToggleWelcomeEditText) {
     btnToggleWelcomeEditText.textContent = welcomeEditMode ? 'Listo' : 'Editar';
