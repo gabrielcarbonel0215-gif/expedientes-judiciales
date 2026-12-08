@@ -8,7 +8,7 @@
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&family=Instrument+Sans:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261207-4" />
+  <link rel="stylesheet" href="styles.css?v=20261207-5" />
 </head>
 <body>
   <!-- 1. Pantalla de Inicio: Selector de Personas -->
@@ -37,6 +37,14 @@
         <span class="sync-mini-spinner hidden" id="welcomeSyncSpinner" aria-hidden="true"></span>
         <span id="welcomeSyncText">En línea</span>
       </div>
+      <button type="button" class="cloud-pill cloud-pill-action" id="btnDownloadBackup" title="Descargar copia de seguridad completa en JSON">
+        <span class="material-symbols-outlined" aria-hidden="true">cloud_download</span>
+        <span>Descargar respaldo completo</span>
+      </button>
+      <button type="button" class="cloud-pill cloud-pill-action" id="btnOpenRestoreBackup" title="Restaurar desde un archivo de respaldo">
+        <span class="material-symbols-outlined" aria-hidden="true">restore</span>
+        <span>Restaurar respaldo</span>
+      </button>
     </footer>
   </section>
 
@@ -523,7 +531,10 @@
   </div>
 
   <!-- Toast Notification -->
-  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+  <div class="toast hidden" id="toast" role="status" aria-live="polite">
+    <span class="toast-text" id="toastText"></span>
+    <button type="button" class="toast-action-btn hidden" id="toastActionBtn"></button>
+  </div>
 
   <!-- 4. Modal: Importar Excel -->
   <div class="backdrop hidden" id="importBackdrop" aria-hidden="true"></div>
@@ -569,22 +580,15 @@
           <label class="import-option-row">
             <input type="radio" name="importMode" value="skip" checked />
             <div>
-              <strong>Omitir duplicados (recomendado)</strong>
-              <span>Importa solo los expedientes nuevos y evita copias</span>
+              <strong>Solo agregar nuevos (recomendado)</strong>
+              <span>Agrega únicamente los que no existen y nunca toca ni sobrescribe los ya guardados</span>
             </div>
           </label>
           <label class="import-option-row">
-            <input type="radio" name="importMode" value="merge" />
+            <input type="radio" name="importMode" value="fill_empty" />
             <div>
-              <strong>Actualizar los existentes</strong>
-              <span>Sobrescribe con los datos del Excel si el expediente ya existe</span>
-            </div>
-          </label>
-          <label class="import-option-row">
-            <input type="radio" name="importMode" value="replace" />
-            <div>
-              <strong>Reemplazar lista actual</strong>
-              <span>Borra la lista actual de este encargado antes de importar</span>
+              <strong>Agregar nuevos y completar datos vacíos</strong>
+              <span>En los existentes solo rellena campos en blanco sin borrar notas ni estados revisados</span>
             </div>
           </label>
         </div>
@@ -843,6 +847,47 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20261207-4"></script>
+  <!-- 11. Modal: Restaurar Respaldo Completo (con PIN) -->
+  <div class="backdrop hidden" id="restoreBackupBackdrop" aria-hidden="true"></div>
+  <div class="mini-modal hidden" id="restoreBackupModal" role="dialog" aria-modal="true" aria-labelledby="restoreBackupTitle">
+    <div class="mini-modal-header">
+      <h2 id="restoreBackupTitle">Restaurar respaldo completo</h2>
+      <button type="button" class="btn-icon-close" id="btnCloseRestoreBackupModal" aria-label="Cerrar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <form id="restoreBackupForm" class="mini-modal-body">
+      <p class="clear-modal-text">Selecciona tu archivo <code>.json</code> de respaldo para restaurar todos los perfiles, avatares, secciones y expedientes.</p>
+      <div class="settings-card delete-pin-card">
+        <div class="field-item">
+          <label for="restore_backup_file">Archivo de respaldo (.json) <span class="req">*</span></label>
+          <input type="file" id="restore_backup_file" accept=".json,application/json" required />
+          <p class="restore-file-summary hidden" id="restoreFileSummary"></p>
+        </div>
+        <div class="field-item" style="margin-top: 12px;">
+          <label for="restore_backup_pin">PIN de seguridad <span class="req">*</span></label>
+          <input
+            type="password"
+            id="restore_backup_pin"
+            name="pin"
+            inputmode="numeric"
+            placeholder="Ingresa el PIN"
+            autocomplete="off"
+            required
+          />
+          <p class="field-error hidden" id="restoreBackupError">Contraseña incorrecta</p>
+        </div>
+      </div>
+      <div class="mini-modal-footer">
+        <button type="button" class="btn-secondary" id="btnCancelRestoreBackup">Cancelar</button>
+        <button type="submit" class="btn-primary" id="btnConfirmRestoreBackup">Restaurar</button>
+      </div>
+    </form>
+  </div>
+
+  <script type="module" src="js/app.js?v=20261207-5"></script>
 </body>
 </html>

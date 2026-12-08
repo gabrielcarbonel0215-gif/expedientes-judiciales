@@ -2,6 +2,7 @@ import {
   bulkImportExpedientes,
   clearExpedientesForPersona,
   createExpediente,
+  createFullBackupPayload,
   createGrupo,
   createPersona,
   deleteExpediente,
@@ -12,12 +13,14 @@ import {
   getCachedExpedientes,
   getGruposForPersona,
   getSyncState,
+  restoreFromBackupPayload,
   subscribeSyncStatus,
   syncWithCloud,
+  undoLastImport,
   updateExpediente,
   updatePersonaAvatar,
   updatePersonaProfile
-} from './api.js?v=20261207-4';
+} from './api.js?v=20261207-5';
 import {
   AVATAR_ICONS,
   AVATAR_PASTEL_SWATCHES,
@@ -29,7 +32,7 @@ import {
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261207-4';
+} from './ui.js?v=20261207-5';
 import {
   analyzeImportDuplicates,
   buildWhatsAppUrl,
@@ -44,7 +47,7 @@ import {
   normalizeExpedienteKey,
   parseWorkbookSheets,
   readExcelWorkbook
-} from './utils.js?v=20261207-4';
+} from './utils.js?v=20261207-5';
 
 // PIN de seguridad para eliminar perfiles de encargado desde la pantalla inicial
 const DELETE_PROFILE_PIN = '1234';
@@ -169,6 +172,19 @@ const duplicatesBackdrop = document.getElementById('duplicatesBackdrop');
 const duplicatesModal = document.getElementById('duplicatesModal');
 const duplicatesListContainer = document.getElementById('duplicatesListContainer');
 const btnCleanAllDuplicates = document.getElementById('btnCleanAllDuplicates');
+
+// Backup & Restore Controls
+const btnDownloadBackup = document.getElementById('btnDownloadBackup');
+const btnOpenRestoreBackup = document.getElementById('btnOpenRestoreBackup');
+const restoreBackupBackdrop = document.getElementById('restoreBackupBackdrop');
+const restoreBackupModal = document.getElementById('restoreBackupModal');
+const restoreBackupForm = document.getElementById('restoreBackupForm');
+const restoreBackupFile = document.getElementById('restore_backup_file');
+const restoreFileSummary = document.getElementById('restoreFileSummary');
+const restoreBackupPin = document.getElementById('restore_backup_pin');
+const restoreBackupError = document.getElementById('restoreBackupError');
+const btnConfirmRestoreBackup = document.getElementById('btnConfirmRestoreBackup');
+let pendingRestorePayload = null;
 
 // Clear List Modal Controls
 const clearBackdrop = document.getElementById('clearBackdrop');
@@ -413,7 +429,8 @@ function isAnyModalOpen() {
     addGrupoModal,
     editorPinModal,
     avatarModal,
-    duplicatesModal
+    duplicatesModal,
+    restoreBackupModal
   ].some((modal) => modal && !modal.classList.contains('hidden'));
 }
 
@@ -427,6 +444,7 @@ function closeAllModalsSilently() {
   if (!editorPinModal.classList.contains('hidden')) closeEditorPinModal(true);
   if (avatarModal && !avatarModal.classList.contains('hidden')) closeAvatarModal(true);
   if (duplicatesModal && !duplicatesModal.classList.contains('hidden')) closeDuplicatesModal(true);
+  if (restoreBackupModal && !restoreBackupModal.classList.contains('hidden')) closeRestoreBackupModal(true);
 }
 
 const avatarModal = document.getElementById('avatarModal');
@@ -1030,6 +1048,42 @@ function closeDuplicatesModal(silent = false) {
   duplicatesBackdrop.classList.add('hidden');
   duplicatesModal.classList.add('hidden');
   if (!silent) popModalHistory('duplicates');
+}
+
+function openRestoreBackupModal() {
+  pendingRestorePayload = null;
+  restoreBackupForm.reset();
+  restoreFileSummary.textContent = '';
+  restoreFileSummary.classList.add('hidden');
+  restoreBackupError.classList.add('hidden');
+  restoreBackupPin.classList.remove('is-shaking');
+  restoreBackupBackdrop.classList.remove('hidden');
+  restoreBackupModal.classList.remove('hidden');
+  pushModalHistory('restoreBackup');
+}
+
+function closeRestoreBackupModal(silent = false) {
+  pendingRestorePayload = null;
+  restoreBackupBackdrop.classList.add('hidden');
+  restoreBackupModal.classList.add('hidden');
+  if (!silent) popModalHistory('restoreBackup');
+}
+
+function downloadFullBackupFile() {
+  const payload = createFullBackupPayload();
+  const dateSlug = getTodayFormatted().split('/').reverse().join('-');
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {
+    type: 'application/json;charset=utf-8'
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `respaldo-expedientes-${dateSlug}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast('Respaldo completo descargado');
 }
 
 function updateImportSelection(sheetSelection) {
@@ -1971,16 +2025,92 @@ function bindEvents() {
             ? 'Se importó 1 expediente correctamente'
             : `Se importaron ${count} expedientes correctamente`;
       const syncMode = getSyncState().mode;
-      showToast(
+      const fullMsg =
         syncMode === 'pending' || syncMode === 'error'
           ? `${baseMsg} (pendiente de sincronizar)`
-          : baseMsg
-      );
+          : baseMsg;
+
+      showToast(fullMsg, {
+        duration: 15000,
+        actionLabel: 'Deshacer',
+        onAction: async () => {
+          try {
+            const undoRes = await undoLastImport();
+            state.expedientes = undoRes.records;
+            refreshWorkspace();
+            showToast('Se deshizo la última importación');
+          } catch (undoErr) {
+            console.error(undoErr);
+            showToast(undoErr.message || 'No se pudo deshacer la importación');
+          }
+        }
+      });
     } catch (err) {
       console.error(err);
       showToast('Error al importar expedientes');
       btnConfirmImport.disabled = false;
       btnConfirmImport.textContent = `Importar (${state.pendingImportRecords.length})`;
+    }
+  });
+
+  // Full Backup & Restore Triggers
+  btnDownloadBackup.addEventListener('click', downloadFullBackupFile);
+  btnOpenRestoreBackup.addEventListener('click', openRestoreBackupModal);
+  document.getElementById('btnCloseRestoreBackupModal').addEventListener('click', () => closeRestoreBackupModal());
+  document.getElementById('btnCancelRestoreBackup').addEventListener('click', () => closeRestoreBackupModal());
+  restoreBackupBackdrop.addEventListener('click', () => closeRestoreBackupModal());
+
+  restoreBackupFile.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    pendingRestorePayload = null;
+    restoreFileSummary.classList.add('hidden');
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed || !Array.isArray(parsed.personas) || !Array.isArray(parsed.expedientes)) {
+        throw new Error('Formato inválido');
+      }
+      pendingRestorePayload = parsed;
+      restoreFileSummary.textContent = `Archivo listo: ${parsed.personas.length} perfiles y ${parsed.expedientes.length} expedientes.`;
+      restoreFileSummary.classList.remove('hidden');
+    } catch {
+      showToast('El archivo seleccionado no es un respaldo válido');
+      restoreBackupFile.value = '';
+    }
+  });
+
+  restoreBackupForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!pendingRestorePayload) {
+      showToast('Selecciona un archivo de respaldo válido primero');
+      return;
+    }
+    const pin = restoreBackupPin.value.trim();
+    if (pin !== DELETE_PROFILE_PIN) {
+      restoreBackupError.classList.remove('hidden');
+      triggerInputShake(restoreBackupPin);
+      restoreBackupPin.focus();
+      restoreBackupPin.select();
+      return;
+    }
+
+    btnConfirmRestoreBackup.disabled = true;
+    btnConfirmRestoreBackup.textContent = 'Restaurando...';
+    try {
+      const restored = await restoreFromBackupPayload(pendingRestorePayload);
+      state.personas = restored.personas;
+      state.grupos = restored.grupos;
+      state.expedientes = restored.expedientes;
+      renderPersonasGrid(state.personas, state.expedientes);
+      closeRestoreBackupModal();
+      showToast('Respaldo restaurado correctamente');
+    } catch (err) {
+      console.error(err);
+      showToast(err.message || 'Error al restaurar el respaldo');
+    } finally {
+      btnConfirmRestoreBackup.disabled = false;
+      btnConfirmRestoreBackup.textContent = 'Restaurar';
     }
   });
 
@@ -2081,6 +2211,7 @@ function bindEvents() {
       if (!editorPinModal.classList.contains('hidden')) closeEditorPinModal();
       if (!avatarModal.classList.contains('hidden')) closeAvatarModal();
       if (!duplicatesModal.classList.contains('hidden')) closeDuplicatesModal();
+      if (!restoreBackupModal.classList.contains('hidden')) closeRestoreBackupModal();
     }
   });
 
