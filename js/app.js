@@ -872,7 +872,16 @@ function updateExpedienteDuplicateWarnings() {
     return;
   }
 
-  const matches = state.expedientes.filter(
+  const allExpedientes =
+    Array.isArray(state.expedientes) && state.expedientes.length > 0
+      ? state.expedientes
+      : getCachedExpedientes();
+  const allPersonas =
+    Array.isArray(state.personas) && state.personas.length > 0
+      ? state.personas
+      : fetchPersonas();
+
+  const matches = allExpedientes.filter(
     (item) => item.id !== state.editingId && normalizeExpedienteKey(item.expediente) === key
   );
 
@@ -891,15 +900,19 @@ function updateExpedienteDuplicateWarnings() {
     const hasArchived = samePersonaMatches.some((m) => m.archivado);
     const whereText =
       hasActive && hasArchived
-        ? 'en Activos y Archivados'
+        ? 'Activos y Archivados'
         : hasArchived
-          ? 'en Archivados'
-          : 'en Activos';
+          ? 'Archivados'
+          : 'Activos';
     const targetItem = samePersonaMatches[0];
+    const demandanteName = String(targetItem.demandante || '').trim();
+    const demandanteInfo = demandanteName
+      ? ` (Demandante: ${escapeHtml(demandanteName)})`
+      : '';
     banners.push(`
       <div class="exp-dup-banner is-warning">
-        <span>⚠️ Este expediente ya está registrado ${whereText}</span>
-        <button type="button" class="exp-dup-link" data-action="view-duplicate" data-id="${escapeHtml(targetItem.id)}">Ver existente</button>
+        <span>⚠️ Este expediente ya existe en ${whereText}${demandanteInfo}</span>
+        <button type="button" class="exp-dup-link" data-action="view-duplicate" data-id="${escapeHtml(targetItem.id)}">Abrir existente</button>
       </div>
     `);
   }
@@ -908,14 +921,14 @@ function updateExpedienteDuplicateWarnings() {
     const otherNames = Array.from(
       new Set(
         otherPersonaMatches.map((m) => {
-          const p = state.personas.find((per) => per.id === m.encargado);
+          const p = allPersonas.find((per) => per.id === m.encargado);
           return p ? p.nombre : m.encargado;
         })
       )
     );
     banners.push(`
       <div class="exp-dup-banner is-info">
-        <span>ℹ️ Este expediente también aparece en la lista de ${escapeHtml(otherNames.join(', '))}</span>
+        <span>ℹ️ Este expediente ya está registrado en la lista de ${escapeHtml(otherNames.join(', '))}</span>
       </div>
     `);
   }
@@ -926,6 +939,9 @@ function updateExpedienteDuplicateWarnings() {
 
 function openCreateModal() {
   if (!state.editorMode) return;
+  if (!state.expedientes.length) {
+    state.expedientes = getCachedExpedientes();
+  }
   state.editingId = null;
   state.manualSpecialtyOverride = false;
   expedienteForm.reset();
