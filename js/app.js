@@ -675,7 +675,11 @@ function enterWorkspace(personaId, { skipHistory = false } = {}) {
   if (!persona) return;
 
   state.activePersonaId = persona.id;
-  if (skipHistory) {
+  const requiresEditorPin = Boolean(getEditorPinForPersona(persona));
+  if (!requiresEditorPin) {
+    state.editorMode = true;
+    setEditorUnlockedInSession(persona.id);
+  } else if (skipHistory) {
     state.editorMode = isEditorUnlockedInSession(persona.id);
   } else {
     clearEditorUnlockedSession();
