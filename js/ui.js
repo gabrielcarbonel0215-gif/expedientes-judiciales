@@ -547,8 +547,6 @@ export function renderExpedientes(
     .join('');
 }
 
-let toastTimer = null;
-
 function formatUpdatedDateLabel(iso) {
   if (!iso) return 'Sin fecha';
   const d = new Date(iso);
@@ -635,13 +633,44 @@ export function renderDuplicatesModal(groups, { isReadOnly = true } = {}) {
     .join('');
 }
 
-export function showToast(message) {
+let toastTimer = null;
+let activeToastAction = null;
+
+export function showToast(message, { duration = 2600, actionLabel = '', onAction = null } = {}) {
   const toast = document.getElementById('toast');
-  toast.textContent = message;
+  const toastText = document.getElementById('toastText');
+  const toastActionBtn = document.getElementById('toastActionBtn');
+
+  if (toastText) {
+    toastText.textContent = message;
+  } else {
+    toast.textContent = message;
+  }
+
+  activeToastAction = typeof onAction === 'function' ? onAction : null;
+  if (toastActionBtn) {
+    if (actionLabel && activeToastAction) {
+      toastActionBtn.textContent = actionLabel;
+      toastActionBtn.classList.remove('hidden');
+      toastActionBtn.onclick = () => {
+        const fn = activeToastAction;
+        activeToastAction = null;
+        if (toastTimer) clearTimeout(toastTimer);
+        toast.classList.add('hidden');
+        if (fn) fn();
+      };
+    } else {
+      toastActionBtn.textContent = '';
+      toastActionBtn.classList.add('hidden');
+      toastActionBtn.onclick = null;
+    }
+  }
+
   toast.classList.remove('hidden');
 
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     toast.classList.add('hidden');
-  }, 2600);
+    activeToastAction = null;
+  }, duration);
 }

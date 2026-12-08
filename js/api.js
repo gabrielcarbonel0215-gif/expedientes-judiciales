@@ -6,6 +6,8 @@ const STORAGE_KEY = 'expedientes_app_v2';
 const OUTBOX_KEY = 'expedientes_sync_outbox_v1';
 const PERSONAS_OUTBOX_KEY = 'expedientes_personas_outbox_v1';
 const GRUPOS_OUTBOX_KEY = 'expedientes_grupos_outbox_v1';
+const IMPORT_UNDO_KEY = 'expedientes_import_undo_v1';
+let sessionImportUndoSnapshot = null;
 const LEGACY_STORAGE_KEYS = ['expedientes_judiciales_v1', 'expedientes_cloud_config_v1'];
 const PERSONAS_KEY = 'expedientes_personas_v1';
 const GRUPOS_KEY = 'expedientes_grupos_v1';
@@ -1073,7 +1075,7 @@ export async function clearExpedientesForPersona(personaId) {
   return remaining;
 }
 
-export async function bulkImportExpedientes(importedRecords, { personaId, mode }) {
+export async function bulkImportExpedientes(importedRecords, { personaId, mode = 'skip' }) {
   const targetPersona = normalizePersonaId(personaId);
   const nowIso = new Date().toISOString();
   const personas = fetchPersonas();
@@ -1102,48 +1104,95 @@ export async function bulkImportExpedientes(importedRecords, { personaId, mode }
   }
 
   const current = readLocal();
+  const existingForPersona = current.filter(
+    (item) => normalizePersonaId(item.encargado) === targetPersona
+  );
+
+  const undoSnapshot = {
+    personaId: targetPersona,
+    created_at: nowIso,
+    previousRecords: existingForPersona
+  };
+  sessionImportUndoSnapshot = undoSnapshot;
+  try {
+    localStorage.setItem(IMPORT_UNDO_KEY, JSON.stringify(undoSnapshot));
+  } catch {
+    // Si excede cuota, mantener en memoria de sesión
+  }
+
   const changedForCloud = [];
-  let next = [];
+  const next = [...current];
 
-  if (mode === 'replace') {
-    const existingForPersona = current.filter(
-      (item) => normalizePersonaId(item.encargado) === targetPersona
-    );
-    const others = current.filter(
-      (item) => normalizePersonaId(item.encargado) !== targetPersona
-    );
+  if (mode === 'fill_empty' || mode === 'merge') {
+    const FILLABLE_TEXT_FIELDS = [
+      'grupo',
+      'materia',
+      'juzgado_sala',
+      'especialista_legal',
+      'demandante',
+      'demandado',
+      'telefono_demandante',
+      'ultima_resolucion',
+      'fecha_ultima',
+      'notas',
+      'patrocinado'
+    ];
 
-    const existingByExp = new Map();
-    for (const item of existingForPersona) {
-      const key = normalizeExpedienteKey(item.expediente);
-      if (key && !existingByExp.has(key)) {
-        existingByExp.set(key, item);
+    for (const incoming of dedupedIncoming) {
+      const key = normalizeExpedienteKey(incoming.expediente);
+      const existingIdx = key
+        ? next.findIndex(
+            (item) =>
+              normalizePersonaId(item.encargado) === targetPersona &&
+              normalizeExpedienteKey(item.expediente) === key
+          )
+        : -1;
+
+      if (existingIdx !== -1) {
+        const prev = next[existingIdx];
+        const patched = { ...prev };
+        let hasChanges = false;
+
+        for (const field of FILLABLE_TEXT_FIELDS) {
+          const prevVal = String(prev[field] ?? '').trim();
+          const incVal = String(incoming[field] ?? '').trim();
+          if (!prevVal && incVal) {
+            patched[field] = incVal;
+            hasChanges = true;
+          }
+        }
+
+        if ((!prev.especialidad || prev.especialidad === 'Otros') && incoming.especialidad && incoming.especialidad !== 'Otros') {
+          patched.especialidad = incoming.especialidad;
+          hasChanges = true;
+        }
+
+        if (!prev.fecha_revision && incoming.fecha_revision) {
+          patched.fecha_revision = incoming.fecha_revision;
+          hasChanges = true;
+        }
+
+        if (hasChanges) {
+          const merged = normalizeRecord(
+            {
+              ...patched,
+              id: prev.id,
+              updated_at: nowIso,
+              deleted: 0
+            },
+            personas
+          );
+          next[existingIdx] = merged;
+          changedForCloud.push(merged);
+        }
+      } else {
+        next.unshift(incoming);
+        changedForCloud.push(incoming);
       }
     }
-
-    const keptIds = new Set();
-    const replacedRecords = dedupedIncoming.map((rec) => {
-      const key = normalizeExpedienteKey(rec.expediente);
-      const prev = key ? existingByExp.get(key) : null;
-      if (prev) {
-        keptIds.add(prev.id);
-        return { ...rec, id: prev.id };
-      }
-      return rec;
-    });
-
-    for (const prev of existingForPersona) {
-      if (!keptIds.has(prev.id)) {
-        changedForCloud.push({ ...prev, deleted: 1, updated_at: nowIso });
-      }
-    }
-    changedForCloud.push(...replacedRecords);
-    next = [...replacedRecords, ...others];
-  } else if (mode === 'skip') {
-    next = [...current];
+  } else {
     const existingKeys = new Set(
-      current
-        .filter((item) => normalizePersonaId(item.encargado) === targetPersona)
+      existingForPersona
         .map((item) => normalizeExpedienteKey(item.expediente))
         .filter(Boolean)
     );
@@ -1157,37 +1206,6 @@ export async function bulkImportExpedientes(importedRecords, { personaId, mode }
       next.unshift(incoming);
       changedForCloud.push(incoming);
     }
-  } else {
-    next = [...current];
-
-    for (const incoming of dedupedIncoming) {
-      const key = normalizeExpedienteKey(incoming.expediente);
-      const existingIdx = key
-        ? next.findIndex(
-            (item) =>
-              normalizePersonaId(item.encargado) === targetPersona &&
-              normalizeExpedienteKey(item.expediente) === key
-          )
-        : -1;
-
-      if (existingIdx !== -1) {
-        const merged = normalizeRecord(
-          {
-            ...incoming,
-            id: next[existingIdx].id,
-            notas: incoming.notas || next[existingIdx].notas,
-            updated_at: nowIso,
-            deleted: 0
-          },
-          personas
-        );
-        next[existingIdx] = merged;
-        changedForCloud.push(merged);
-      } else {
-        next.unshift(incoming);
-        changedForCloud.push(incoming);
-      }
-    }
   }
 
   writeLocal(next);
@@ -1199,6 +1217,140 @@ export async function bulkImportExpedientes(importedRecords, { personaId, mode }
   }
 
   return next;
+}
+
+export async function undoLastImport() {
+  let snapshot = sessionImportUndoSnapshot;
+  if (!snapshot) {
+    try {
+      const raw = localStorage.getItem(IMPORT_UNDO_KEY);
+      if (raw) snapshot = JSON.parse(raw);
+    } catch {
+      snapshot = null;
+    }
+  }
+  if (!snapshot || !snapshot.personaId || !Array.isArray(snapshot.previousRecords)) {
+    throw new Error('No hay una importación reciente para deshacer.');
+  }
+
+  const targetPersona = normalizePersonaId(snapshot.personaId);
+  const nowIso = new Date().toISOString();
+  const personas = fetchPersonas();
+
+  const current = readLocal();
+  const currentForPersona = current.filter(
+    (item) => normalizePersonaId(item.encargado) === targetPersona
+  );
+  const others = current.filter(
+    (item) => normalizePersonaId(item.encargado) !== targetPersona
+  );
+
+  const restoredRecords = snapshot.previousRecords.map((rec) =>
+    normalizeRecord({ ...rec, encargado: targetPersona, updated_at: nowIso, deleted: 0 }, personas)
+  );
+  const restoredIds = new Set(restoredRecords.map((r) => r.id));
+
+  const changedForCloud = [...restoredRecords];
+  for (const cur of currentForPersona) {
+    if (!restoredIds.has(cur.id)) {
+      changedForCloud.push({ ...cur, deleted: 1, updated_at: nowIso });
+    }
+  }
+
+  const next = [...restoredRecords, ...others];
+  writeLocal(next);
+
+  sessionImportUndoSnapshot = null;
+  try {
+    localStorage.removeItem(IMPORT_UNDO_KEY);
+  } catch {
+    // Ignorar
+  }
+
+  if (changedForCloud.length > 0) {
+    queueOutboxRecords(changedForCloud);
+    await pushPendingChanges('Deshaciendo importación...');
+    return { records: readLocal(), personaId: targetPersona };
+  }
+
+  return { records: next, personaId: targetPersona };
+}
+
+export function createFullBackupPayload() {
+  return {
+    version: 1,
+    exported_at: new Date().toISOString(),
+    personas: fetchPersonas(),
+    grupos: fetchGrupos(),
+    expedientes: readLocal()
+  };
+}
+
+export async function restoreFromBackupPayload(payload) {
+  if (!payload || typeof payload !== 'object' || !Array.isArray(payload.personas) || !Array.isArray(payload.expedientes)) {
+    throw new Error('El archivo no tiene un formato de respaldo válido.');
+  }
+
+  const nowIso = new Date().toISOString();
+
+  // 1. Restaurar personas (incluyendo avatar y nombre)
+  const restoredPersonas = payload.personas
+    .map((p) => {
+      const cleanName = String(p?.nombre || '').trim();
+      if (!cleanName) return null;
+      return {
+        id: normalizePersonaId(p.id || cleanName),
+        nombre: cleanName,
+        rol: String(p.rol || '').trim() || 'Encargado de procesos',
+        avatar: typeof p.avatar === 'string' ? p.avatar : '',
+        created_at: p.created_at || nowIso
+      };
+    })
+    .filter(Boolean);
+
+  if (!restoredPersonas.length) {
+    throw new Error('El respaldo no contiene perfiles válidos.');
+  }
+  writePersonasLocal(restoredPersonas);
+  for (const p of restoredPersonas) {
+    queuePersonaMutation('upsert', p.nombre, p.created_at, { avatar: p.avatar || '' });
+  }
+
+  // 2. Restaurar secciones / grupos
+  const restoredGrupos = Array.isArray(payload.grupos)
+    ? payload.grupos.map(normalizeGrupoEntry).filter(Boolean)
+    : DEFAULT_GRUPOS.map((g) => ({ ...g }));
+  localStorage.setItem(GRUPOS_KEY, JSON.stringify(restoredGrupos));
+  const gruposOutbox = readGruposOutbox();
+  for (const g of restoredGrupos) {
+    gruposOutbox[g.nombre.toLowerCase()] = {
+      nombre: g.nombre,
+      encargado: g.encargado || '',
+      created_at: g.created_at || nowIso
+    };
+  }
+  writeGruposOutbox(gruposOutbox);
+
+  // 3. Restaurar expedientes (activos, archivados, patrocinado, grupo, notas, etc.)
+  const currentExpedientes = readLocal();
+  const restoredExpedientes = payload.expedientes.map((rec) =>
+    normalizeRecord({ ...rec, updated_at: nowIso, deleted: 0 }, restoredPersonas)
+  );
+  const restoredIds = new Set(restoredExpedientes.map((r) => r.id));
+
+  const tombstones = currentExpedientes
+    .filter((cur) => !restoredIds.has(cur.id))
+    .map((cur) => ({ ...cur, deleted: 1, updated_at: nowIso }));
+
+  writeLocal(restoredExpedientes);
+  queueOutboxRecords([...restoredExpedientes, ...tombstones]);
+  await pushPendingChanges('Restaurando respaldo...');
+
+  return {
+    personas: fetchPersonas(),
+    grupos: fetchGrupos(),
+    expedientes: readLocal()
+  };
 }
 
 initInitialSyncState();
