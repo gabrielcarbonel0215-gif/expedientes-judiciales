@@ -2342,6 +2342,9 @@ button {
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
   background: rgba(29, 29, 31, 0.92);
   backdrop-filter: blur(12px);
   color: #FFFFFF;
@@ -2352,6 +2355,20 @@ button {
   box-shadow: var(--shadow-md);
   z-index: 100;
   animation: toastIn 0.2s ease;
+}
+
+.toast-action-btn {
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  font-size: 0.78rem;
+  font-weight: 700;
+  transition: background-color 0.15s ease;
+}
+
+.toast-action-btn:hover {
+  background: rgba(255, 255, 255, 0.28);
 }
 
 @keyframes toastIn {
@@ -3257,4 +3274,20 @@ button {
   margin: 0;
   font-size: 0.9rem;
   font-weight: 500;
+}
+
+.cloud-pill-action {
+  cursor: pointer;
+}
+
+.cloud-pill-action .material-symbols-outlined {
+  font-size: 16px;
+  color: #0041A2;
+}
+
+.restore-file-summary {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #15803D;
 }
