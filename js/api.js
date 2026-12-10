@@ -607,6 +607,73 @@ function reconcilePersonasFromServer(serverPersonas, serverExpedientes) {
   return next;
 }
 
+const ACTUACIONES_MARKER_RE = /\n?<!--ACTUACIONES:([\s\S]*?)-->\s*$/;
+
+function normalizeActuacionEntry(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  const titulo = String(entry.titulo ?? entry.t ?? '').trim();
+  const fecha = String(entry.fecha ?? entry.f ?? '').trim();
+  const sumilla = String(entry.sumilla ?? entry.s ?? '').trim();
+  if (!titulo && !fecha && !sumilla) return null;
+  return {
+    id: entry.id ? String(entry.id).trim() : generateId(),
+    titulo: titulo || 'Sin título',
+    fecha,
+    sumilla
+  };
+}
+
+function normalizeActuacionesList(list) {
+  if (!Array.isArray(list)) return [];
+  const result = [];
+  for (const item of list) {
+    const clean = normalizeActuacionEntry(item);
+    if (clean) result.push(clean);
+  }
+  return result;
+}
+
+function extractActuacionesFromRaw(raw) {
+  const rawNotasStr = String(raw?.notas ?? '');
+  let cleanNotas = rawNotasStr;
+  let embedded = null;
+
+  const match = rawNotasStr.match(ACTUACIONES_MARKER_RE);
+  if (match) {
+    cleanNotas = rawNotasStr.replace(ACTUACIONES_MARKER_RE, '');
+    try {
+      embedded = JSON.parse(match[1]);
+    } catch {
+      embedded = null;
+    }
+  }
+
+  const resoluciones = Array.isArray(raw?.resoluciones)
+    ? normalizeActuacionesList(raw.resoluciones)
+    : normalizeActuacionesList(embedded?.r ?? embedded?.resoluciones);
+
+  const escritos = Array.isArray(raw?.escritos)
+    ? normalizeActuacionesList(raw.escritos)
+    : normalizeActuacionesList(embedded?.e ?? embedded?.escritos);
+
+  return {
+    notas: cleanNotas.trim(),
+    resoluciones,
+    escritos
+  };
+}
+
+function encodeNotasForWorker(record) {
+  const cleanNotas = String(record.notas || '').replace(ACTUACIONES_MARKER_RE, '').trim();
+  const resoluciones = normalizeActuacionesList(record.resoluciones);
+  const escritos = normalizeActuacionesList(record.escritos);
+  if (!resoluciones.length && !escritos.length) {
+    return cleanNotas;
+  }
+  const packed = JSON.stringify({ r: resoluciones, e: escritos });
+  return cleanNotas ? `${cleanNotas}\n<!--ACTUACIONES:${packed}-->` : `<!--ACTUACIONES:${packed}-->`;
+}
+
 function normalizePatrocinado(value) {
   const clean = String(value ?? '').trim().toLowerCase();
   if (clean === 'demandante' || clean === 'demandado') return clean;
@@ -621,6 +688,7 @@ function normalizeRecord(raw, personas = null) {
   const especialidad =
     String(raw.especialidad ?? '').trim() ||
     detectEspecialidad(expediente, materia, juzgado_sala);
+  const { notas, resoluciones, escritos } = extractActuacionesFromRaw(raw);
 
   return {
     id: raw.id ? String(raw.id).trim() : generateId(),
@@ -639,7 +707,9 @@ function normalizeRecord(raw, personas = null) {
     fecha_revision: String(raw.fecha_revision ?? '').trim(),
     ultima_resolucion: String(raw.ultima_resolucion ?? '').trim(),
     fecha_ultima: String(raw.fecha_ultima ?? '').trim(),
-    notas: String(raw.notas ?? '').trim(),
+    notas,
+    resoluciones,
+    escritos,
     patrocinado: normalizePatrocinado(raw.patrocinado),
     archivado: parseBoolValue(raw.archivado),
     updated_at: normalizeIsoDate(raw.updated_at),
@@ -665,7 +735,7 @@ function toWorkerPayload(record) {
     fecha_revision: record.fecha_revision || '',
     ultima_resolucion: record.ultima_resolucion || '',
     fecha_ultima: record.fecha_ultima || '',
-    notas: record.notas || '',
+    notas: encodeNotasForWorker(record),
     patrocinado: normalizePatrocinado(record.patrocinado),
     archivado: record.archivado ? 1 : 0,
     updated_at: normalizeIsoDate(record.updated_at),
@@ -988,13 +1058,16 @@ export async function createExpediente(data) {
 
 export async function updateExpediente(data) {
   const nowIso = new Date().toISOString();
+  const items = readLocal();
+  const existing = data?.id ? items.find((item) => item.id === String(data.id).trim()) : null;
   const record = normalizeRecord({
     ...data,
+    resoluciones: data?.resoluciones !== undefined ? data.resoluciones : existing?.resoluciones,
+    escritos: data?.escritos !== undefined ? data.escritos : existing?.escritos,
     updated_at: nowIso,
     deleted: 0
   });
 
-  const items = readLocal();
   const idx = items.findIndex((item) => item.id === record.id);
   if (idx !== -1) {
     items[idx] = record;

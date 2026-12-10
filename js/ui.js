@@ -405,6 +405,63 @@ function renderUnarchiveButton(item) {
   `;
 }
 
+export function getEffectiveResoluciones(item) {
+  if (Array.isArray(item?.resoluciones) && item.resoluciones.length > 0) {
+    return item.resoluciones;
+  }
+  const legacyTitle = String(item?.ultima_resolucion || '').trim();
+  if (legacyTitle) {
+    return [
+      {
+        id: '__legacy__',
+        titulo: legacyTitle,
+        fecha: String(item?.fecha_ultima || '').trim(),
+        sumilla: '',
+        isLegacy: true
+      }
+    ];
+  }
+  return [];
+}
+
+function renderActuacionesCell(item) {
+  const id = escapeHtml(item.id);
+  const resList = getEffectiveResoluciones(item);
+  const escList = Array.isArray(item.escritos) ? item.escritos : [];
+
+  const latestRes = resList[0];
+  const latestEsc = escList[0];
+
+  const resLabel = latestRes ? escapeHtml(latestRes.titulo) : 'Resoluciones';
+  const escLabel = latestEsc ? escapeHtml(latestEsc.titulo) : 'Escritos';
+
+  const resTitle = latestRes
+    ? `Resoluciones (${resList.length}) · Última: ${latestRes.titulo}${latestRes.fecha ? ` (${latestRes.fecha})` : ''}`
+    : 'Abrir lista de resoluciones';
+  const escTitle = latestEsc
+    ? `Escritos (${escList.length}) · Último: ${latestEsc.titulo}${latestEsc.fecha ? ` (${latestEsc.fecha})` : ''}`
+    : 'Abrir lista de escritos';
+
+  return `
+    <div class="actuaciones-stack">
+      <button type="button" class="actuacion-chip is-resoluciones${resList.length ? ' has-items' : ''}" data-action="open-actuaciones" data-tab="resoluciones" data-id="${id}" title="${escapeHtml(resTitle)}">
+        <span class="actuacion-chip-main">
+          <span class="actuacion-dot is-res" aria-hidden="true"></span>
+          <span class="actuacion-chip-label">${resLabel}</span>
+        </span>
+        <span class="actuacion-chip-count">${resList.length}</span>
+      </button>
+      <button type="button" class="actuacion-chip is-escritos${escList.length ? ' has-items' : ''}" data-action="open-actuaciones" data-tab="escritos" data-id="${id}" title="${escapeHtml(escTitle)}">
+        <span class="actuacion-chip-main">
+          <span class="actuacion-dot is-esc" aria-hidden="true"></span>
+          <span class="actuacion-chip-label">${escLabel}</span>
+        </span>
+        <span class="actuacion-chip-count">${escList.length}</span>
+      </button>
+    </div>
+  `;
+}
+
 export function renderExpedientes(
   items,
   { hasAnyInPersona = true, isArchiveView = false, isReadOnly = true } = {}
@@ -478,8 +535,7 @@ export function renderExpedientes(
             </div>
           </td>
           <td>
-            <div class="cell-primary">${escapeHtml(item.ultima_resolucion || '—')}</div>
-            <div class="cell-secondary">${escapeHtml(item.fecha_ultima || '')}</div>
+            ${renderActuacionesCell(item)}
           </td>
           <td>
             <div class="estado-cell">
@@ -525,7 +581,7 @@ export function renderExpedientes(
             <div><strong>Juzgado:</strong> ${escapeHtml(item.juzgado_sala || '—')}</div>
             <div><strong>Demandante/Agraviado:</strong> ${renderParteName(item.demandante, isDtePat)}</div>
             <div><strong>Demandado/Imputado:</strong> ${renderParteName(item.demandado, isDdoPat)}</div>
-            ${item.ultima_resolucion ? `<div><strong>Última Res.:</strong> ${escapeHtml(item.ultima_resolucion)} ${item.fecha_ultima ? `(${escapeHtml(item.fecha_ultima)})` : ''}</div>` : ''}
+            ${renderActuacionesCell(item)}
             ${renderPhoneActions(item.telefono_demandante)}
           </div>
 
@@ -629,6 +685,80 @@ export function renderDuplicatesModal(groups, { isReadOnly = true } = {}) {
             ${copiesHtml}
           </div>
         </section>
+      `;
+    })
+    .join('');
+}
+
+export function renderActuacionesModalList(item, { activeTab = 'resoluciones', isReadOnly = true } = {}) {
+  const listEl = document.getElementById('actuacionesList');
+  const countResEl = document.getElementById('actCountRes');
+  const countEscEl = document.getElementById('actCountEsc');
+  const tabBar = document.getElementById('actuacionesTabBar');
+
+  const resList = getEffectiveResoluciones(item);
+  const escList = Array.isArray(item?.escritos) ? item.escritos : [];
+
+  if (countResEl) countResEl.textContent = String(resList.length);
+  if (countEscEl) countEscEl.textContent = String(escList.length);
+
+  if (tabBar) {
+    tabBar.querySelectorAll('[data-act-tab]').forEach((btn) => {
+      const isActive = btn.dataset.actTab === activeTab;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-selected', String(isActive));
+    });
+  }
+
+  const entries = activeTab === 'escritos' ? escList : resList;
+  const emptyLabel =
+    activeTab === 'escritos'
+      ? 'No hay escritos registrados en este expediente.'
+      : 'No hay resoluciones registradas en este expediente.';
+
+  if (!entries.length) {
+    listEl.innerHTML = `
+      <div class="actuaciones-empty">
+        <span class="material-symbols-outlined" aria-hidden="true">${activeTab === 'escritos' ? 'edit_note' : 'description'}</span>
+        <p>${emptyLabel}</p>
+      </div>
+    `;
+    return;
+  }
+
+  listEl.innerHTML = entries
+    .map((entry) => {
+      const entryId = escapeHtml(entry.id);
+      const fechaHtml = entry.fecha
+        ? `<span class="actuacion-item-date">${escapeHtml(entry.fecha)}</span>`
+        : '';
+      const sumillaHtml = entry.sumilla
+        ? `<p class="actuacion-item-sumilla">${escapeHtml(entry.sumilla)}</p>`
+        : '';
+      const actionsHtml = !isReadOnly
+        ? `
+          <div class="actuacion-item-actions">
+            <button type="button" class="btn-act-icon" data-action="edit-actuacion" data-entry-id="${entryId}" title="Editar" aria-label="Editar">
+              <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+            </button>
+            <button type="button" class="btn-act-icon is-danger" data-action="delete-actuacion" data-entry-id="${entryId}" title="Eliminar" aria-label="Eliminar">
+              <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+            </button>
+          </div>
+        `
+        : '';
+
+      return `
+        <article class="actuacion-item-card">
+          <div class="actuacion-item-header">
+            <div class="actuacion-item-title-group">
+              <span class="actuacion-item-title">${escapeHtml(entry.titulo)}</span>
+              ${fechaHtml}
+            </div>
+            ${actionsHtml}
+          </div>
+          ${sumillaHtml}
+        </article>
       `;
     })
     .join('');
