@@ -1461,7 +1461,7 @@ export async function restoreFromBackupPayload(payload) {
    ========================================================= */
 const DRIVE_CONFIG_KEY = 'expedientes_drive_config_v1';
 export const DEFAULT_DRIVE_CONFIG = {
-  url: '',
+  url: 'https://script.google.com/macros/s/AKfycbxIOLj5wzSaZ76NVKJTtH31-2YS8ZIBnGynbeoYBlsOE38umcgFRDaOg38Pib-Ik9ff/exec',
   secret: 'EXPEDIENTES_DRIVE_2026'
 };
 const MAX_DRIVE_UPLOAD_BYTES = 20 * 1024 * 1024; // 20 MB
