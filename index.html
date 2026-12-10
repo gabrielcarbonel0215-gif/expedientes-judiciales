@@ -8,7 +8,7 @@
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&family=Instrument+Sans:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261210-3" />
+  <link rel="stylesheet" href="styles.css?v=20261210-4" />
 </head>
 <body>
   <!-- 1. Pantalla de Inicio: Selector de Personas -->
@@ -896,12 +896,19 @@
         <h2 id="actuacionesModalTitle">Actuaciones</h2>
         <p class="actuaciones-modal-subtitle" id="actuacionesModalSubtitle"></p>
       </div>
-      <button type="button" class="btn-icon-close" id="btnCloseActuacionesModal" aria-label="Cerrar">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
+      <div class="actuaciones-header-actions">
+        <button type="button" class="btn-drive-config" id="btnOpenDriveConfig" title="Configurar Google Drive para subir archivos">
+          <span class="drive-status-dot" id="driveStatusDot" aria-hidden="true"></span>
+          <span class="material-symbols-outlined" aria-hidden="true">cloud_upload</span>
+          <span>Google Drive</span>
+        </button>
+        <button type="button" class="btn-icon-close" id="btnCloseActuacionesModal" aria-label="Cerrar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
     </div>
     <div class="mini-modal-body actuaciones-modal-body">
       <div class="actuaciones-tabs" id="actuacionesTabBar" role="tablist" aria-label="Tipo de actuación">
@@ -933,6 +940,34 @@
           <label for="act_sumilla">Sumilla breve</label>
           <textarea id="act_sumilla" name="sumilla" rows="2" placeholder="Ej: Admite demanda y corre traslado"></textarea>
         </div>
+
+        <div class="actuacion-upload-row">
+          <input
+            type="file"
+            id="actFileInput"
+            class="hidden"
+            accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp,.txt"
+          />
+          <button type="button" class="btn-act-upload" id="btnChooseActFile">
+            <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
+            <span id="btnChooseActFileText">Subir PDF / Word / Imagen</span>
+          </button>
+
+          <div class="act-file-chip hidden" id="actFileChip">
+            <span class="material-symbols-outlined act-file-chip-icon" aria-hidden="true">description</span>
+            <span class="act-file-chip-name" id="actFileName"></span>
+            <span class="act-file-chip-size" id="actFileSize"></span>
+            <button type="button" class="btn-act-file-remove" id="btnRemoveActFile" title="Quitar archivo" aria-label="Quitar archivo">
+              <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="act-drive-hint hidden" id="actDriveHint">
+          <span>Conecta tu Google Drive para subir archivos automáticamente.</span>
+          <button type="button" class="act-drive-hint-link" id="btnDriveHintConfig">Configurar ahora</button>
+        </div>
+
         <div class="actuacion-form-actions">
           <button type="button" class="btn-secondary btn-sm hidden" id="btnCancelActEdit">Cancelar edición</button>
           <button type="submit" class="btn-primary btn-sm" id="btnSubmitActuacion">Agregar resolución</button>
@@ -945,6 +980,107 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20261210-3"></script>
+  <!-- 13. Modal: Visor Integrado de Documentos (Google Drive Preview) -->
+  <div class="backdrop hidden" id="docViewerBackdrop" aria-hidden="true"></div>
+  <div class="mini-modal doc-viewer-modal hidden" id="docViewerModal" role="dialog" aria-modal="true" aria-labelledby="docViewerTitle">
+    <div class="mini-modal-header doc-viewer-header">
+      <div class="doc-viewer-title-wrap">
+        <span class="material-symbols-outlined doc-viewer-icon" aria-hidden="true">description</span>
+        <div class="doc-viewer-text">
+          <h2 id="docViewerTitle">Documento</h2>
+          <p class="doc-viewer-subtitle" id="docViewerSubtitle"></p>
+        </div>
+      </div>
+      <div class="doc-viewer-actions">
+        <a href="#" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-sm doc-viewer-btn" id="btnDocDownload">
+          <span class="material-symbols-outlined" aria-hidden="true">download</span>
+          <span>Descargar</span>
+        </a>
+        <a href="#" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-sm doc-viewer-btn" id="btnDocOpenTab" title="Abrir en pestaña nueva">
+          <span class="material-symbols-outlined" aria-hidden="true">open_in_new</span>
+        </a>
+        <button type="button" class="btn-icon-close" id="btnCloseDocViewer" aria-label="Cerrar visor">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="doc-viewer-body">
+      <div class="doc-viewer-loading" id="docViewerLoading">
+        <div class="spinner"></div>
+        <span>Cargando documento desde Google Drive...</span>
+      </div>
+      <iframe
+        id="docViewerFrame"
+        class="doc-viewer-frame"
+        title="Visor de documento"
+        allow="autoplay"
+      ></iframe>
+    </div>
+  </div>
+
+  <!-- 14. Modal: Configurar Google Drive (Apps Script) -->
+  <div class="backdrop hidden" id="driveConfigBackdrop" aria-hidden="true"></div>
+  <div class="mini-modal cloud-modal hidden" id="driveConfigModal" role="dialog" aria-modal="true" aria-labelledby="driveConfigTitle">
+    <div class="mini-modal-header">
+      <h2 id="driveConfigTitle">Conectar Google Drive</h2>
+      <button type="button" class="btn-icon-close" id="btnCloseDriveConfig" aria-label="Cerrar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <form id="driveConfigForm" class="mini-modal-body">
+      <div class="cloud-status-banner" id="driveConfigStatusBanner">
+        <span class="sync-dot" id="driveConfigDot"></span>
+        <span id="driveConfigStatusText">Sin configurar</span>
+      </div>
+
+      <div class="settings-card cloud-fields">
+        <div class="field-item">
+          <label for="drive_script_url">URL de Google Apps Script <span class="req">*</span></label>
+          <input
+            type="url"
+            id="drive_script_url"
+            name="url"
+            placeholder="https://script.google.com/macros/s/.../exec"
+            required
+          />
+        </div>
+        <div class="field-item">
+          <label for="drive_script_secret">Clave secreta</label>
+          <input
+            type="text"
+            id="drive_script_secret"
+            name="secret"
+            placeholder="EXPEDIENTES_DRIVE_2026"
+          />
+        </div>
+
+        <details class="cloud-advanced">
+          <summary>¿Cómo obtener la URL? (2 minutos, una sola vez)</summary>
+          <ol class="drive-setup-steps">
+            <li>Abre <a href="https://script.google.com" target="_blank" rel="noopener noreferrer">script.google.com</a> y crea un <strong>Nuevo proyecto</strong>.</li>
+            <li>Pega el código de <code>backend/google-drive/Code.gs</code>.</li>
+            <li>Haz clic en <strong>Implementar → Nueva implementación → Aplicación web</strong>.</li>
+            <li>Elige <strong>Ejecutar como: Yo</strong> y <strong>Quién tiene acceso: Cualquier persona</strong>, autoriza Drive y pega aquí la URL <code>/exec</code>.</li>
+          </ol>
+        </details>
+      </div>
+
+      <div class="mini-modal-footer cloud-modal-footer">
+        <button type="button" class="btn-secondary btn-sm" id="btnTestDriveConfig">Probar conexión</button>
+        <div class="cloud-footer-right">
+          <button type="button" class="btn-secondary" id="btnCancelDriveConfig">Cancelar</button>
+          <button type="submit" class="btn-primary" id="btnSaveDriveConfig">Guardar</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <script type="module" src="js/app.js?v=20261210-4"></script>
 </body>
 </html>

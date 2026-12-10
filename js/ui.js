@@ -735,6 +735,38 @@ export function renderActuacionesModalList(item, { activeTab = 'resoluciones', i
       const sumillaHtml = entry.sumilla
         ? `<p class="actuacion-item-sumilla">${escapeHtml(entry.sumilla)}</p>`
         : '';
+      const archivo = entry.archivo;
+      const archivoHtml = archivo?.previewUrl
+        ? `
+          <div class="actuacion-file-bar">
+            <button
+              type="button"
+              class="btn-act-file-preview"
+              data-action="preview-actuacion-file"
+              data-entry-id="${entryId}"
+              title="Ver ${escapeHtml(archivo.fileName || 'documento')} dentro de la app"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">description</span>
+              <span class="act-file-preview-name">${escapeHtml(archivo.fileName || 'Documento adjunto')}</span>
+              <span class="act-file-preview-cta">Ver</span>
+            </button>
+            ${
+              archivo.downloadUrl
+                ? `<a
+                    href="${escapeHtml(archivo.downloadUrl)}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="btn-act-icon"
+                    title="Descargar archivo"
+                    aria-label="Descargar archivo"
+                  >
+                    <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                  </a>`
+                : ''
+            }
+          </div>
+        `
+        : '';
       const actionsHtml = !isReadOnly
         ? `
           <div class="actuacion-item-actions">
@@ -758,6 +790,7 @@ export function renderActuacionesModalList(item, { activeTab = 'resoluciones', i
             ${actionsHtml}
           </div>
           ${sumillaHtml}
+          ${archivoHtml}
         </article>
       `;
     })
