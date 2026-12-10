@@ -26,7 +26,7 @@ import {
   updatePersonaAvatar,
   updatePersonaProfile,
   uploadActuacionFile
-} from './api.js?v=20261210-4';
+} from './api.js?v=20261210-5';
 import {
   AVATAR_ICONS,
   AVATAR_PASTEL_SWATCHES,
