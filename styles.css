@@ -3627,3 +3627,346 @@ button {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   Google Drive Upload + Visor Integrado de Documentos
+   ========================================================================== */
+.actuaciones-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.actuaciones-modal.is-read-mode .btn-drive-config {
+  display: none;
+}
+
+.btn-drive-config {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: var(--bg-page);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-drive-config .material-symbols-outlined {
+  font-size: 16px;
+}
+
+.btn-drive-config:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  border-color: #CBD5E1;
+}
+
+.drive-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #F59E0B;
+  flex-shrink: 0;
+}
+
+.drive-status-dot.is-connected {
+  background: var(--apple-green);
+  box-shadow: 0 0 0 2px rgba(52, 199, 89, 0.2);
+}
+
+.actuacion-upload-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.btn-act-upload {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px dashed #BFC7D8;
+  background: #F8FAFF;
+  color: var(--apple-blue);
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-act-upload .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.btn-act-upload:hover {
+  background: #EEF3FF;
+  border-color: var(--apple-blue);
+}
+
+.act-file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 8px 5px 10px;
+  border-radius: 9999px;
+  background: #EEF3FF;
+  border: 1px solid #C7D7FE;
+  color: #1E3A8A;
+  font-size: 0.77rem;
+  font-weight: 600;
+}
+
+.act-file-chip-icon {
+  font-size: 16px;
+  color: var(--apple-blue);
+  flex-shrink: 0;
+}
+
+.act-file-chip-name {
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.act-file-chip-size {
+  color: var(--text-secondary);
+  font-size: 0.71rem;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.btn-act-file-remove {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #475569;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.btn-act-file-remove .material-symbols-outlined {
+  font-size: 14px;
+}
+
+.btn-act-file-remove:hover {
+  background: rgba(15, 23, 42, 0.1);
+  color: #0F172A;
+}
+
+.act-drive-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: #FFF7E6;
+  border: 1px solid #FDE68A;
+  color: #92400E;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.act-drive-hint-link {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  border: 1px solid #F59E0B;
+  color: #92400E;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.act-drive-hint-link:hover {
+  background: #FEF3C7;
+}
+
+.actuacion-file-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.btn-act-file-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #F4F7FF;
+  border: 1px solid #DBE5FF;
+  color: #1E3A8A;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: left;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.btn-act-file-preview:hover {
+  background: #E8F0FF;
+  border-color: #93C5FD;
+}
+
+.btn-act-file-preview .material-symbols-outlined {
+  font-size: 17px;
+  color: #2563EB;
+  flex-shrink: 0;
+}
+
+.act-file-preview-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.act-file-preview-cta {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  color: #1D4ED8;
+  font-size: 0.71rem;
+  font-weight: 700;
+}
+
+/* Visor integrado y configuración Drive (encima de Actuaciones) */
+#docViewerBackdrop,
+#driveConfigBackdrop {
+  z-index: 90;
+}
+
+#docViewerModal,
+#driveConfigModal {
+  z-index: 95;
+}
+
+.doc-viewer-modal {
+  width: min(960px, calc(100vw - 32px));
+  height: min(86vh, 840px);
+  display: flex;
+  flex-direction: column;
+}
+
+.doc-viewer-header {
+  gap: 12px;
+}
+
+.doc-viewer-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.doc-viewer-icon {
+  font-size: 22px;
+  color: var(--apple-blue);
+  flex-shrink: 0;
+}
+
+.doc-viewer-text {
+  min-width: 0;
+}
+
+.doc-viewer-text h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doc-viewer-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doc-viewer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.doc-viewer-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: none;
+}
+
+.doc-viewer-btn .material-symbols-outlined {
+  font-size: 16px;
+}
+
+.doc-viewer-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #F1F3F6;
+}
+
+.doc-viewer-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  background: #F7F8FA;
+  z-index: 2;
+}
+
+.doc-viewer-frame {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+  background: #FFFFFF;
+}
+
+.drive-setup-steps {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.77rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.drive-setup-steps a {
+  color: var(--apple-blue);
+  font-weight: 600;
+}
+
+.drive-setup-steps code {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  background: rgba(17, 24, 39, 0.06);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
