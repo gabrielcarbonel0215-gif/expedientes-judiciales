@@ -118,6 +118,11 @@ const sidebarSyncStatus = document.getElementById('sidebarSyncStatus');
 const sidebarSyncSpinner = document.getElementById('sidebarSyncSpinner');
 const sidebarSyncText = document.getElementById('sidebarSyncText');
 const sidebarSyncMeta = document.getElementById('sidebarSyncMeta');
+const personaSwitcher = document.getElementById('personaSwitcher');
+const btnSwitchPersona = document.getElementById('btnSwitchPersona');
+const personaDropdown = document.getElementById('personaDropdown');
+const personaDropdownList = document.getElementById('personaDropdownList');
+const btnDropdownGoWelcome = document.getElementById('btnDropdownGoWelcome');
 const activePersonaAvatar = document.getElementById('activePersonaAvatar');
 const activePersonaName = document.getElementById('activePersonaName');
 const sidebar = document.getElementById('sidebar');
@@ -618,7 +623,83 @@ function isAnyModalOpen() {
   ].some((modal) => modal && !modal.classList.contains('hidden'));
 }
 
+function renderPersonaDropdownList() {
+  if (!personaDropdownList) return;
+  personaDropdownList.innerHTML = '';
+  for (const persona of state.personas) {
+    const isActive = persona.id === state.activePersonaId;
+    const count = state.expedientes.filter((e) => e.encargado === persona.id && !e.archivado).length;
+    const countText = count === 1 ? '1 expediente' : `${count} expedientes`;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `persona-dropdown-item${isActive ? ' is-active' : ''}`;
+    btn.setAttribute('role', 'menuitem');
+    btn.dataset.switchPersonaId = persona.id;
+
+    const left = document.createElement('span');
+    left.className = 'persona-dropdown-item-left';
+
+    const avatarEl = document.createElement('span');
+    avatarEl.className = 'persona-dropdown-avatar';
+    applyAvatarToElement(avatarEl, persona);
+
+    const meta = document.createElement('span');
+    meta.className = 'persona-dropdown-meta';
+
+    const nameEl = document.createElement('span');
+    nameEl.className = 'persona-dropdown-name';
+    nameEl.textContent = persona.nombre;
+
+    const countEl = document.createElement('span');
+    countEl.className = 'persona-dropdown-count';
+    countEl.textContent = countText;
+
+    meta.append(nameEl, countEl);
+    left.append(avatarEl, meta);
+    btn.appendChild(left);
+
+    if (isActive) {
+      const checkEl = document.createElement('span');
+      checkEl.className = 'material-symbols-outlined persona-dropdown-check';
+      checkEl.setAttribute('aria-hidden', 'true');
+      checkEl.textContent = 'check';
+      btn.appendChild(checkEl);
+    }
+
+    personaDropdownList.appendChild(btn);
+  }
+}
+
+function isPersonaDropdownOpen() {
+  return Boolean(personaDropdown && !personaDropdown.classList.contains('hidden'));
+}
+
+function openPersonaDropdown() {
+  if (!personaDropdown || !personaSwitcher || !btnSwitchPersona) return;
+  renderPersonaDropdownList();
+  personaDropdown.classList.remove('hidden');
+  personaSwitcher.classList.add('is-open');
+  btnSwitchPersona.setAttribute('aria-expanded', 'true');
+}
+
+function closePersonaDropdown() {
+  if (!personaDropdown || !personaSwitcher || !btnSwitchPersona) return;
+  personaDropdown.classList.add('hidden');
+  personaSwitcher.classList.remove('is-open');
+  btnSwitchPersona.setAttribute('aria-expanded', 'false');
+}
+
+function togglePersonaDropdown() {
+  if (isPersonaDropdownOpen()) {
+    closePersonaDropdown();
+  } else {
+    openPersonaDropdown();
+  }
+}
+
 function closeAllModalsSilently() {
+  closePersonaDropdown();
   if (!expedienteModal.classList.contains('hidden')) closeExpedienteModal(true);
   if (!addPersonaModal.classList.contains('hidden')) closeAddPersonaModal(true);
   if (!importModal.classList.contains('hidden')) closeImportModal(true);
@@ -2015,8 +2096,33 @@ function bindEvents() {
     showToast(`Encargado "${created.nombre}" agregado`);
   });
 
-  // Switch Persona / Top-left Brand Back Button & Mode Selector
-  document.getElementById('btnSwitchPersona').addEventListener('click', () => returnToWelcome());
+  // Switch Persona Dropdown, Top-left Brand Back Button & Mode Selector
+  btnSwitchPersona?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    togglePersonaDropdown();
+  });
+
+  personaDropdownList?.addEventListener('click', (e) => {
+    const itemBtn = e.target.closest('[data-switch-persona-id]');
+    if (!itemBtn) return;
+    const targetId = itemBtn.dataset.switchPersonaId;
+    closePersonaDropdown();
+    if (targetId && targetId !== state.activePersonaId) {
+      enterWorkspace(targetId);
+    }
+  });
+
+  btnDropdownGoWelcome?.addEventListener('click', () => {
+    closePersonaDropdown();
+    returnToWelcome();
+  });
+
+  document.addEventListener('click', (e) => {
+    if (isPersonaDropdownOpen() && personaSwitcher && !personaSwitcher.contains(e.target)) {
+      closePersonaDropdown();
+    }
+  });
+
   document.getElementById('btnBrandBack').addEventListener('click', () => returnToWelcome());
   document.getElementById('btnBrandTitleBack').addEventListener('click', () => returnToWelcome());
 
@@ -2937,6 +3043,10 @@ function bindEvents() {
   // Escape key
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (isPersonaDropdownOpen()) {
+        closePersonaDropdown();
+        return;
+      }
       if (!expedienteModal.classList.contains('hidden')) closeExpedienteModal();
       if (!addPersonaModal.classList.contains('hidden')) closeAddPersonaModal();
       if (!importModal.classList.contains('hidden')) closeImportModal();
