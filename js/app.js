@@ -20,19 +20,21 @@ import {
   updateExpediente,
   updatePersonaAvatar,
   updatePersonaProfile
-} from './api.js?v=20261207-5';
+} from './api.js?v=20261210-2';
 import {
   AVATAR_ICONS,
   AVATAR_PASTEL_SWATCHES,
   applyAvatarToElement,
+  getEffectiveResoluciones,
   parseAvatarConfig,
+  renderActuacionesModalList,
   renderDuplicatesModal,
   renderExpedientes,
   renderKpis,
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261210-1';
+} from './ui.js?v=20261210-2';
 import {
   analyzeImportDuplicates,
   buildWhatsAppUrl,
@@ -40,6 +42,7 @@ import {
   escapeHtml,
   findDuplicateGroups,
   formatDateInputMask,
+  generateId,
   getCompletenessScore,
   getEspecialidadMeta,
   getTodayFormatted,
@@ -172,6 +175,25 @@ const duplicatesBackdrop = document.getElementById('duplicatesBackdrop');
 const duplicatesModal = document.getElementById('duplicatesModal');
 const duplicatesListContainer = document.getElementById('duplicatesListContainer');
 const btnCleanAllDuplicates = document.getElementById('btnCleanAllDuplicates');
+
+// Actuaciones (Resoluciones & Escritos) Modal Controls
+const actuacionesBackdrop = document.getElementById('actuacionesBackdrop');
+const actuacionesModal = document.getElementById('actuacionesModal');
+const actuacionesModalSubtitle = document.getElementById('actuacionesModalSubtitle');
+const actuacionesTabBar = document.getElementById('actuacionesTabBar');
+const actuacionForm = document.getElementById('actuacionForm');
+const actTituloInput = document.getElementById('act_titulo');
+const actFechaInput = document.getElementById('act_fecha');
+const actSumillaInput = document.getElementById('act_sumilla');
+const btnActFechaHoy = document.getElementById('btnActFechaHoy');
+const btnCancelActEdit = document.getElementById('btnCancelActEdit');
+const btnSubmitActuacion = document.getElementById('btnSubmitActuacion');
+const actuacionesList = document.getElementById('actuacionesList');
+const actuacionesState = {
+  expedienteId: null,
+  tab: 'resoluciones',
+  editingEntryId: null
+};
 
 // Backup & Restore Controls
 const btnDownloadBackup = document.getElementById('btnDownloadBackup');
@@ -394,6 +416,9 @@ function refreshWorkspace() {
   if (duplicatesModal && !duplicatesModal.classList.contains('hidden')) {
     renderDuplicatesModal(dupGroups, { isReadOnly: !state.editorMode });
   }
+  if (actuacionesModal && !actuacionesModal.classList.contains('hidden')) {
+    renderActuacionesModal();
+  }
 }
 
 function buildProfileHash(persona) {
@@ -430,7 +455,8 @@ function isAnyModalOpen() {
     editorPinModal,
     avatarModal,
     duplicatesModal,
-    restoreBackupModal
+    restoreBackupModal,
+    actuacionesModal
   ].some((modal) => modal && !modal.classList.contains('hidden'));
 }
 
@@ -445,6 +471,7 @@ function closeAllModalsSilently() {
   if (avatarModal && !avatarModal.classList.contains('hidden')) closeAvatarModal(true);
   if (duplicatesModal && !duplicatesModal.classList.contains('hidden')) closeDuplicatesModal(true);
   if (restoreBackupModal && !restoreBackupModal.classList.contains('hidden')) closeRestoreBackupModal(true);
+  if (actuacionesModal && !actuacionesModal.classList.contains('hidden')) closeActuacionesModal(true);
 }
 
 const avatarModal = document.getElementById('avatarModal');
@@ -1070,6 +1097,56 @@ function closeDuplicatesModal(silent = false) {
   if (!silent) popModalHistory('duplicates');
 }
 
+function resetActuacionForm() {
+  actuacionesState.editingEntryId = null;
+  actuacionForm.reset();
+  btnCancelActEdit.classList.add('hidden');
+  const isEscritos = actuacionesState.tab === 'escritos';
+  actTituloInput.placeholder = isEscritos ? 'Ej: Escrito N° 03' : 'Ej: Res. 16';
+  actSumillaInput.placeholder = isEscritos
+    ? 'Ej: Solicita programación de audiencia'
+    : 'Ej: Admite demanda y corre traslado';
+  btnSubmitActuacion.textContent = isEscritos ? 'Agregar escrito' : 'Agregar resolución';
+}
+
+function renderActuacionesModal() {
+  const item = state.expedientes.find((exp) => exp.id === actuacionesState.expedienteId);
+  if (!item) {
+    closeActuacionesModal(true);
+    return;
+  }
+  const isReadOnly = !state.editorMode;
+  actuacionesModal.classList.toggle('is-read-mode', isReadOnly);
+  const subtitleParts = [item.expediente, item.demandante].filter(Boolean);
+  actuacionesModalSubtitle.textContent = subtitleParts.join(' · ');
+  renderActuacionesModalList(item, {
+    activeTab: actuacionesState.tab,
+    isReadOnly
+  });
+}
+
+function openActuacionesModal(expedienteId, tab = 'resoluciones') {
+  const item = state.expedientes.find((exp) => exp.id === expedienteId);
+  if (!item) return;
+
+  actuacionesState.expedienteId = item.id;
+  actuacionesState.tab = tab === 'escritos' ? 'escritos' : 'resoluciones';
+  resetActuacionForm();
+  renderActuacionesModal();
+
+  actuacionesBackdrop.classList.remove('hidden');
+  actuacionesModal.classList.remove('hidden');
+  pushModalHistory('actuaciones');
+}
+
+function closeActuacionesModal(silent = false) {
+  actuacionesState.expedienteId = null;
+  actuacionesState.editingEntryId = null;
+  actuacionesBackdrop.classList.add('hidden');
+  actuacionesModal.classList.add('hidden');
+  if (!silent) popModalHistory('actuaciones');
+}
+
 function openRestoreBackupModal() {
   pendingRestorePayload = null;
   restoreBackupForm.reset();
@@ -1311,6 +1388,13 @@ async function handleUnarchiveExpediente(id) {
 
 function setupListInteractions(container) {
   container.addEventListener('click', (e) => {
+    const actBtn = e.target.closest('[data-action="open-actuaciones"]');
+    if (actBtn) {
+      e.stopPropagation();
+      openActuacionesModal(actBtn.dataset.id, actBtn.dataset.tab);
+      return;
+    }
+
     const unarchiveBtn = e.target.closest('[data-action="unarchive"]');
     if (unarchiveBtn) {
       e.stopPropagation();
@@ -2134,6 +2218,191 @@ function bindEvents() {
     }
   });
 
+  // Actuaciones (Resoluciones & Escritos) Modal Triggers
+  document.getElementById('btnCloseActuacionesModal').addEventListener('click', () => closeActuacionesModal());
+  actuacionesBackdrop.addEventListener('click', () => closeActuacionesModal());
+
+  actuacionesTabBar.addEventListener('click', (e) => {
+    const tabBtn = e.target.closest('[data-act-tab]');
+    if (!tabBtn) return;
+    const nextTab = tabBtn.dataset.actTab === 'escritos' ? 'escritos' : 'resoluciones';
+    if (actuacionesState.tab === nextTab) return;
+    actuacionesState.tab = nextTab;
+    resetActuacionForm();
+    renderActuacionesModal();
+  });
+
+  btnActFechaHoy.addEventListener('click', () => {
+    actFechaInput.value = getTodayFormatted();
+  });
+
+  btnCancelActEdit.addEventListener('click', () => {
+    resetActuacionForm();
+  });
+
+  actuacionForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!state.editorMode || !actuacionesState.expedienteId) return;
+    const idx = state.expedientes.findIndex((exp) => exp.id === actuacionesState.expedienteId);
+    if (idx === -1) return;
+
+    const titulo = actTituloInput.value.trim();
+    const fecha = actFechaInput.value.trim();
+    const sumilla = actSumillaInput.value.trim();
+    if (!titulo) {
+      actTituloInput.focus();
+      return;
+    }
+
+    const currentItem = state.expedientes[idx];
+    const isEscritos = actuacionesState.tab === 'escritos';
+    const currentList = isEscritos
+      ? [...(Array.isArray(currentItem.escritos) ? currentItem.escritos : [])]
+      : getEffectiveResoluciones(currentItem).map((entry) => ({
+          id: entry.isLegacy ? generateId() : entry.id,
+          titulo: entry.titulo,
+          fecha: entry.fecha || '',
+          sumilla: entry.sumilla || ''
+        }));
+
+    const wasEditing = Boolean(actuacionesState.editingEntryId);
+    if (wasEditing) {
+      const targetId = actuacionesState.editingEntryId;
+      const editIdx =
+        targetId === '__legacy__'
+          ? 0
+          : currentList.findIndex((entry) => entry.id === targetId);
+      if (editIdx !== -1) {
+        currentList[editIdx] = {
+          ...currentList[editIdx],
+          titulo,
+          fecha,
+          sumilla
+        };
+      } else {
+        currentList.unshift({ id: generateId(), titulo, fecha, sumilla });
+      }
+    } else {
+      currentList.unshift({ id: generateId(), titulo, fecha, sumilla });
+    }
+
+    const updated = {
+      ...currentItem,
+      ...(isEscritos
+        ? { escritos: currentList }
+        : {
+            resoluciones: currentList,
+            ultima_resolucion: currentList[0]?.titulo || '',
+            fecha_ultima: currentList[0]?.fecha || ''
+          })
+    };
+
+    state.expedientes[idx] = updated;
+    resetActuacionForm();
+    refreshWorkspace();
+
+    try {
+      const res = await updateExpediente(updated);
+      if (res?.record) {
+        const pos = state.expedientes.findIndex((exp) => exp.id === res.record.id);
+        if (pos !== -1) state.expedientes[pos] = res.record;
+      }
+      refreshWorkspace();
+      applySyncFeedback(
+        res,
+        wasEditing
+          ? isEscritos
+            ? 'Escrito actualizado'
+            : 'Resolución actualizada'
+          : isEscritos
+            ? 'Escrito agregado'
+            : 'Resolución agregada'
+      );
+    } catch (err) {
+      console.error(err);
+      showToast('Error al guardar actuación');
+    }
+  });
+
+  actuacionesList.addEventListener('click', async (e) => {
+    if (!state.editorMode || !actuacionesState.expedienteId) return;
+    const idx = state.expedientes.findIndex((exp) => exp.id === actuacionesState.expedienteId);
+    if (idx === -1) return;
+
+    const editBtn = e.target.closest('[data-action="edit-actuacion"]');
+    if (editBtn) {
+      const entryId = editBtn.dataset.entryId;
+      const currentItem = state.expedientes[idx];
+      const list =
+        actuacionesState.tab === 'escritos'
+          ? Array.isArray(currentItem.escritos)
+            ? currentItem.escritos
+            : []
+          : getEffectiveResoluciones(currentItem);
+      const entry = list.find((item) => item.id === entryId);
+      if (!entry) return;
+
+      actuacionesState.editingEntryId = entry.id;
+      actTituloInput.value = entry.titulo || '';
+      actFechaInput.value = entry.fecha || '';
+      actSumillaInput.value = entry.sumilla || '';
+      btnCancelActEdit.classList.remove('hidden');
+      btnSubmitActuacion.textContent = 'Guardar cambios';
+      actTituloInput.focus();
+      return;
+    }
+
+    const delBtn = e.target.closest('[data-action="delete-actuacion"]');
+    if (delBtn) {
+      const entryId = delBtn.dataset.entryId;
+      const currentItem = state.expedientes[idx];
+      const isEscritos = actuacionesState.tab === 'escritos';
+      const nextList = isEscritos
+        ? (Array.isArray(currentItem.escritos) ? currentItem.escritos : []).filter(
+            (item) => item.id !== entryId
+          )
+        : getEffectiveResoluciones(currentItem)
+            .filter((item) => item.id !== entryId)
+            .map((entry) => ({
+              id: entry.isLegacy ? generateId() : entry.id,
+              titulo: entry.titulo,
+              fecha: entry.fecha || '',
+              sumilla: entry.sumilla || ''
+            }));
+
+      if (actuacionesState.editingEntryId === entryId) {
+        resetActuacionForm();
+      }
+
+      const updated = {
+        ...currentItem,
+        ...(isEscritos
+          ? { escritos: nextList }
+          : {
+              resoluciones: nextList,
+              ultima_resolucion: nextList[0]?.titulo || '',
+              fecha_ultima: nextList[0]?.fecha || ''
+            })
+      };
+
+      state.expedientes[idx] = updated;
+      refreshWorkspace();
+
+      try {
+        const res = await updateExpediente(updated);
+        if (res?.record) {
+          const pos = state.expedientes.findIndex((exp) => exp.id === res.record.id);
+          if (pos !== -1) state.expedientes[pos] = res.record;
+        }
+        refreshWorkspace();
+        applySyncFeedback(res, isEscritos ? 'Escrito eliminado' : 'Resolución eliminada');
+      } catch (err) {
+        console.error(err);
+        showToast('Error al eliminar actuación');
+      }
+    }
+  });
+
   // Duplicates Scanner Triggers
   btnDuplicatesPill.addEventListener('click', openDuplicatesModal);
   document.getElementById('btnCloseDuplicatesModal').addEventListener('click', () => closeDuplicatesModal());
@@ -2232,6 +2501,7 @@ function bindEvents() {
       if (!avatarModal.classList.contains('hidden')) closeAvatarModal();
       if (!duplicatesModal.classList.contains('hidden')) closeDuplicatesModal();
       if (!restoreBackupModal.classList.contains('hidden')) closeRestoreBackupModal();
+      if (!actuacionesModal.classList.contains('hidden')) closeActuacionesModal();
     }
   });
 

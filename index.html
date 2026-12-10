@@ -8,7 +8,7 @@
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&family=Instrument+Sans:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261210-1" />
+  <link rel="stylesheet" href="styles.css?v=20261210-2" />
 </head>
 <body>
   <!-- 1. Pantalla de Inicio: Selector de Personas -->
@@ -266,7 +266,7 @@
                   <th>Expediente y materia</th>
                   <th>Partes procesales</th>
                   <th>Juzgado / Especialista/Fiscal</th>
-                  <th>Última resolución</th>
+                  <th>Actuaciones</th>
                   <th class="th-right">Estado y revisión</th>
                 </tr>
               </thead>
@@ -888,6 +888,63 @@
     </form>
   </div>
 
-  <script type="module" src="js/app.js?v=20261210-1"></script>
+  <!-- 12. Modal: Actuaciones (Resoluciones y Escritos) -->
+  <div class="backdrop hidden" id="actuacionesBackdrop" aria-hidden="true"></div>
+  <div class="mini-modal actuaciones-modal hidden" id="actuacionesModal" role="dialog" aria-modal="true" aria-labelledby="actuacionesModalTitle">
+    <div class="mini-modal-header actuaciones-modal-header">
+      <div>
+        <h2 id="actuacionesModalTitle">Actuaciones</h2>
+        <p class="actuaciones-modal-subtitle" id="actuacionesModalSubtitle"></p>
+      </div>
+      <button type="button" class="btn-icon-close" id="btnCloseActuacionesModal" aria-label="Cerrar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div class="mini-modal-body actuaciones-modal-body">
+      <div class="actuaciones-tabs" id="actuacionesTabBar" role="tablist" aria-label="Tipo de actuación">
+        <button type="button" class="actuaciones-tab-btn active" data-act-tab="resoluciones" role="tab" aria-selected="true">
+          <span>Resoluciones</span>
+          <span class="actuaciones-tab-count" id="actCountRes">0</span>
+        </button>
+        <button type="button" class="actuaciones-tab-btn" data-act-tab="escritos" role="tab" aria-selected="false">
+          <span>Escritos</span>
+          <span class="actuaciones-tab-count" id="actCountEsc">0</span>
+        </button>
+      </div>
+
+      <form id="actuacionForm" class="settings-card actuacion-form-card">
+        <div class="actuacion-form-row">
+          <div class="field-item">
+            <label for="act_titulo" id="actTituloLabel">Número / Título <span class="req">*</span></label>
+            <input type="text" id="act_titulo" name="titulo" placeholder="Ej: Res. 16" required />
+          </div>
+          <div class="field-item">
+            <label for="act_fecha">Fecha</label>
+            <div class="date-today-group">
+              <input type="text" id="act_fecha" name="fecha" class="date-input" placeholder="DD/MM/YYYY" maxlength="10" />
+              <button type="button" class="btn-inline-today" id="btnActFechaHoy">Hoy</button>
+            </div>
+          </div>
+        </div>
+        <div class="field-item">
+          <label for="act_sumilla">Sumilla breve</label>
+          <textarea id="act_sumilla" name="sumilla" rows="2" placeholder="Ej: Admite demanda y corre traslado"></textarea>
+        </div>
+        <div class="actuacion-form-actions">
+          <button type="button" class="btn-secondary btn-sm hidden" id="btnCancelActEdit">Cancelar edición</button>
+          <button type="submit" class="btn-primary btn-sm" id="btnSubmitActuacion">Agregar resolución</button>
+        </div>
+      </form>
+
+      <div class="actuaciones-list" id="actuacionesList">
+        <!-- Rendered by JS -->
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js?v=20261210-2"></script>
 </body>
 </html>
