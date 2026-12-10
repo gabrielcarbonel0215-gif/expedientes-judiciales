@@ -8,7 +8,7 @@
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&family=Instrument+Sans:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261210-11" />
+  <link rel="stylesheet" href="styles.css?v=20261210-13" />
 </head>
 <body>
   <!-- 1. Pantalla de Inicio: Selector de Personas -->
@@ -118,32 +118,26 @@
         </div>
 
         <div class="topbar-actions">
-          <div class="persona-switcher" id="personaSwitcher">
+          <div class="owner-switcher" id="personaSwitcher">
+            <div class="owner-tray" id="personaDropdown" aria-hidden="true" style="max-width: 0px;">
+              <div class="owner-tray-inner" id="personaDropdownList"></div>
+            </div>
+
             <button
               type="button"
-              class="persona-pill"
+              class="owner-active-btn"
               id="btnSwitchPersona"
               title="Cambiar de encargado"
-              aria-haspopup="true"
               aria-expanded="false"
               aria-controls="personaDropdown"
             >
-              <span class="persona-pill-avatar" id="activePersonaAvatar">G</span>
-              <span class="persona-pill-name" id="activePersonaName">Gabriel</span>
-              <svg class="persona-pill-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-                <polyline points="6 9 12 15 18 9"></polyline>
+              <svg class="owner-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 18 9 12 15 6"></polyline>
               </svg>
+              <span class="owner-av" id="activePersonaAvatar">G</span>
+              <span class="owner-name" id="activePersonaName">Gabriel</span>
+              <span class="owner-count" id="activePersonaCount">0</span>
             </button>
-
-            <div class="persona-dropdown hidden" id="personaDropdown" role="menu" aria-label="Cambiar de encargado">
-              <div class="persona-dropdown-header">Cambiar de encargado</div>
-              <div class="persona-dropdown-list" id="personaDropdownList"></div>
-              <div class="persona-dropdown-divider"></div>
-              <button type="button" class="persona-dropdown-footer-btn" id="btnDropdownGoWelcome" role="menuitem">
-                <span class="material-symbols-outlined" aria-hidden="true">grid_view</span>
-                <span>Ver pantalla de inicio</span>
-              </button>
-            </div>
           </div>
 
           <button type="button" class="btn-secondary btn-import-top" id="btnImportExcel" title="Importar desde Excel o CSV">
@@ -1188,6 +1182,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20261210-10"></script>
+  <script type="module" src="js/app.js?v=20261210-11"></script>
 </body>
 </html>
