@@ -375,7 +375,8 @@ function renderPendienteBadge(item, isReadOnly = false) {
   const titleText = isReadOnly ? 'Modo Lectura' : 'Clic para cambiar estado Pendiente';
   return `
     <button type="button" class="badge-pendiente ${cls}" data-action="toggle-pendiente" data-id="${escapeHtml(item.id)}" title="${titleText}" ${disabledAttr}>
-      ${label}
+      <span class="status-dot" aria-hidden="true"></span>
+      <span>${label}</span>
     </button>
   `;
 }
@@ -468,14 +469,14 @@ function renderActuacionesCell(item) {
     <div class="actuaciones-stack">
       <button type="button" class="actuacion-chip is-resoluciones${resList.length ? ' has-items' : ''}" data-action="open-actuaciones" data-tab="resoluciones" data-id="${id}" title="${escapeHtml(resTitle)}">
         <span class="actuacion-chip-main">
-          <span class="actuacion-dot is-res" aria-hidden="true"></span>
+          <span class="material-symbols-outlined actuacion-chip-icon" aria-hidden="true">description</span>
           <span class="actuacion-chip-label">${resLabel}</span>
         </span>
         <span class="actuacion-chip-count">${resList.length}</span>
       </button>
       <button type="button" class="actuacion-chip is-escritos${escList.length ? ' has-items' : ''}" data-action="open-actuaciones" data-tab="escritos" data-id="${id}" title="${escapeHtml(escTitle)}">
         <span class="actuacion-chip-main">
-          <span class="actuacion-dot is-esc" aria-hidden="true"></span>
+          <span class="material-symbols-outlined actuacion-chip-icon" aria-hidden="true">edit_note</span>
           <span class="actuacion-chip-label">${escLabel}</span>
         </span>
         <span class="actuacion-chip-count">${escList.length}</span>
@@ -534,17 +535,17 @@ export function renderExpedientes(
             <div class="tags-row">
               ${renderSpecialtyChip(item.especialidad)}
               ${item.grupo ? `<span class="grupo-tag">${escapeHtml(item.grupo)}</span>` : ''}
-              ${item.materia ? `<span class="materia-tag">${escapeHtml(item.materia)}</span>` : ''}
+              ${item.materia ? `<span class="materia-inline">${escapeHtml(item.materia)}</span>` : ''}
             </div>
           </td>
           <td>
             <div class="partes-stack">
               <div class="parte-line">
-                <span class="parte-role">DTE:</span>
-                ${renderParteName(item.demandante, isDtePat)}
+                <span class="parte-role">DTE</span>
+                ${renderParteName(item.demandante, isDtePat, 'parte-dte-name')}
               </div>
               <div class="parte-line">
-                <span class="parte-role">DDO:</span>
+                <span class="parte-role">DDO</span>
                 ${renderParteName(item.demandado, isDdoPat, 'cell-secondary')}
               </div>
               ${renderPhoneActions(item.telefono_demandante)}
