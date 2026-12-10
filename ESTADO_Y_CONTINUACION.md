@@ -3,25 +3,19 @@
 > **Última actualización:** 10 de diciembre de 2026  
 > **Rama sincronizada:** `main` (`gabrielcarbonel0215-gif/expedientes-judiciales`)  
 > **Web publicada:** https://gabrielcarbonel0215-gif.github.io/expedientes-judiciales/  
-> **Versión de caché actual:** `v=20261210-4`
+> **Versión de caché actual:** `v=20261210-5`
 
 ---
 
-## 1. Dónde nos quedamos (Siguiente paso inmediato)
+## 1. Dónde nos quedamos (Todo listo y conectado)
 
-Acabamos de implementar toda la interfaz y lógica para **subir archivos (PDF, Word, imágenes) a Google Drive y verlos en un visor integrado dentro de la app** dentro de la columna **Actuaciones (Resoluciones y Escritos)**.
+La integración completa con **Google Drive + Visor Integrado** ya está **publicada, autorizada, probada (`ok: true`) y preconfigurada por defecto** en `js/api.js` para todos los perfiles y dispositivos (sin necesidad de pegar la URL manualmente).
 
-**Lo único que falta hacer para activar las subidas reales es:**
+- **URL de Apps Script activa:** `https://script.google.com/macros/s/AKfycbxIOLj5wzSaZ76NVKJTtH31-2YS8ZIBnGynbeoYBlsOE38umcgFRDaOg38Pib-Ik9ff/exec`
+- **Carpeta raíz en Google Drive:** `Expedientes Judiciales / <N° Expediente> / Resoluciones` o `Escritos`
 
-1. Abrir https://script.google.com y crear un **Nuevo proyecto**.
-2. Pegar el contenido completo de `backend/google-drive/Code.gs`.
-3. Ir a **Implementar → Nueva implementación → Aplicación web**:
-   - **Ejecutar como:** `Yo`
-   - **Quién tiene acceso:** `Cualquier persona`
-4. Autorizar los permisos de Google Drive y copiar la URL generada (termina en `/exec`).
-5. En la app web, abrir cualquier expediente → clic en **Resoluciones** o **Escritos** → clic en el botón **Google Drive** (arriba a la derecha del modal) → pegar la URL `/exec` → **Probar conexión** → **Guardar**.
-6. Probar subir un PDF de prueba y hacer clic en **Ver** para confirmar que el visor embebido (`drive.google.com/file/d/<ID>/preview`) lo renderiza sin abrir pestañas externas.
-7. **(Opcional recomendado):** Una vez probada la URL `/exec`, ponerla como valor por defecto en `DEFAULT_DRIVE_CONFIG.url` dentro de `js/api.js` (y subir la versión de caché a `v=20261210-5` en `index.html` y `js/app.js`) para que todos los perfiles y dispositivos (Adriana, Natalia, celulares) ya la tengan conectada automáticamente sin configurarla manualmente.
+**Siguiente paso opcional en tu otra laptop:**
+- Probar subir un PDF real desde cualquier expediente → **Resoluciones** o **Escritos** → **Subir PDF / Word / Imagen** y hacer clic en **Ver** para confirmar que el visor integrado lo abre dentro de la app.
 
 ---
 
