@@ -1413,7 +1413,19 @@ button {
   width: 100%;
   border-collapse: collapse;
   text-align: left;
+  table-layout: fixed;
 }
+
+.expedientes-table th:nth-child(1) { width: 22%; }
+.expedientes-table th:nth-child(2) { width: 27%; }
+.expedientes-table th:nth-child(3) { width: 21%; }
+.expedientes-table th:nth-child(4) { width: 176px; }
+.expedientes-table th:nth-child(5) { width: 172px; }
+
+body.hide-estado-col .expedientes-table th:nth-child(1) { width: 25%; }
+body.hide-estado-col .expedientes-table th:nth-child(2) { width: 35%; }
+body.hide-estado-col .expedientes-table th:nth-child(3) { width: 24%; }
+body.hide-estado-col .expedientes-table th:nth-child(4) { width: 185px; }
 
 .expedientes-table th {
   padding: 12px 14px;
@@ -1536,21 +1548,27 @@ button {
 .partes-stack {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   min-width: 0;
-  max-width: 300px;
+  width: 100%;
 }
 
 .juzgado-stack {
   min-width: 0;
-  max-width: 220px;
+  width: 100%;
 }
 
 .parte-line {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.parte-line > span:not(.parte-role) {
+  min-width: 0;
+  word-break: break-word;
 }
 
 .parte-role {
@@ -3415,8 +3433,8 @@ button {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  min-width: 138px;
-  max-width: 156px;
+  min-width: 146px;
+  max-width: 165px;
 }
 
 .actuacion-chip {
