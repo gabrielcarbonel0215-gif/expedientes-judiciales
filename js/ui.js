@@ -218,6 +218,26 @@ export function renderPersonasGrid(personas, allExpedientes) {
   grid.innerHTML = cardsHtml + addCardHtml;
 }
 
+const SIDEBAR_ICONS = {
+  Todas: '<svg class="sidebar-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
+  Laboral: '<svg class="sidebar-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>',
+  Civil: '<svg class="sidebar-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M3 14l2-7 2 7a2 2 0 0 1-4 0z"/><path d="M17 14l2-7 2 7a2 2 0 0 1-4 0z"/></svg>',
+  Familia: '<svg class="sidebar-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  Penal: '<svg class="sidebar-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+  'Contencioso Adm.': '<svg class="sidebar-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg>',
+  Constitucional: '<svg class="sidebar-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+  Otros: '<svg class="sidebar-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+  Tag: '<svg class="sidebar-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>',
+  FolderPlus: '<svg class="sidebar-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>',
+  Archivados: '<svg class="sidebar-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>'
+};
+
+function renderSidebarCount(count) {
+  return count > 0
+    ? `<span class="sidebar-pill">${count}</span>`
+    : `<span class="sidebar-count-zero">0</span>`;
+}
+
 export function renderSidebar(
   personaExpedientes,
   activeEspecialidad,
@@ -241,23 +261,26 @@ export function renderSidebar(
   const allItemHtml = `
     <button type="button" class="sidebar-item ${isAllActive ? 'active' : ''}" data-especialidad="Todas">
       <span class="sidebar-item-left">
-        <span class="sidebar-dot" style="background: #1D1D1F;"></span>
+        ${SIDEBAR_ICONS.Todas}
         <span class="sidebar-label">Todas</span>
       </span>
-      <span class="sidebar-pill">${total}</span>
+      ${renderSidebarCount(total)}
     </button>
   `;
 
   const espItemsHtml = ESPECIALIDADES.filter((esp) => esp.name !== 'Otros' || counts['Otros'] > 0)
     .map((esp) => {
-      const activeClass = !activeGrupo && activeEspecialidad === esp.name ? 'active' : '';
+      const count = counts[esp.name];
+      const isActive = !activeGrupo && activeEspecialidad === esp.name;
+      const mutedClass = count === 0 && !isActive ? ' muted' : '';
+      const iconSvg = SIDEBAR_ICONS[esp.name] || SIDEBAR_ICONS.Otros;
       return `
-        <button type="button" class="sidebar-item ${activeClass}" data-especialidad="${escapeHtml(esp.name)}">
+        <button type="button" class="sidebar-item${isActive ? ' active' : ''}${mutedClass}" data-especialidad="${escapeHtml(esp.name)}" title="${escapeHtml(esp.name)}">
           <span class="sidebar-item-left">
-            <span class="sidebar-dot" style="background: ${esp.color};"></span>
+            ${iconSvg}
             <span class="sidebar-label">${escapeHtml(esp.name)}</span>
           </span>
-          <span class="sidebar-pill">${counts[esp.name]}</span>
+          ${renderSidebarCount(count)}
         </button>
       `;
     })
@@ -267,13 +290,16 @@ export function renderSidebar(
     .map((grupo) => {
       const count = activeItems.filter((item) => matchesGrupoSection(item, grupo)).length;
       const isActive = activeGrupo && activeGrupo.toLowerCase() === grupo.toLowerCase();
+      const mutedClass = count === 0 && !isActive ? ' muted' : '';
+      const isCarpeta = grupo.toLowerCase().includes('carpeta') || grupo.toLowerCase().includes('fiscal');
+      const iconSvg = isCarpeta ? SIDEBAR_ICONS.FolderPlus : SIDEBAR_ICONS.Tag;
       return `
-        <button type="button" class="sidebar-item ${isActive ? 'active' : ''}" data-grupo="${escapeHtml(grupo)}">
+        <button type="button" class="sidebar-item${isActive ? ' active' : ''}${mutedClass}" data-grupo="${escapeHtml(grupo)}" title="${escapeHtml(grupo)}">
           <span class="sidebar-item-left">
-            <span class="sidebar-dot" style="background: #0D9488;"></span>
+            ${iconSvg}
             <span class="sidebar-label">${escapeHtml(grupo)}</span>
           </span>
-          <span class="sidebar-pill">${count}</span>
+          ${renderSidebarCount(count)}
         </button>
       `;
     })
@@ -288,20 +314,16 @@ export function renderSidebar(
     ${gruposItemsHtml}
   `;
 
+  const isArchActive = !activeGrupo && activeEspecialidad === 'Archivados';
+  const archMuted = archivedCount === 0 && !isArchActive ? ' muted' : '';
   const archiveHtml = `
     <div class="sidebar-divider" role="separator"></div>
-    <button type="button" class="sidebar-item sidebar-item-archive ${!activeGrupo && activeEspecialidad === 'Archivados' ? 'active' : ''}" data-especialidad="Archivados">
+    <button type="button" class="sidebar-item sidebar-item-archive${isArchActive ? ' active' : ''}${archMuted}" data-especialidad="Archivados">
       <span class="sidebar-item-left">
-        <span class="sidebar-archive-icon" aria-hidden="true">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="21 8 21 21 3 21 3 8"></polyline>
-            <rect x="1" y="3" width="22" height="5" rx="1"></rect>
-            <line x1="10" y1="12" x2="14" y2="12"></line>
-          </svg>
-        </span>
+        ${SIDEBAR_ICONS.Archivados}
         <span class="sidebar-label">Archivados</span>
       </span>
-      <span class="sidebar-pill">${archivedCount}</span>
+      ${renderSidebarCount(archivedCount)}
     </button>
   `;
 
