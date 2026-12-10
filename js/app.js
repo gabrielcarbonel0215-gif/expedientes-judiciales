@@ -334,6 +334,14 @@ function applyAdminSettings(settings = loadAdminSettings()) {
   document.body.classList.toggle('hide-sort-toggle', !settings.showSortToggle);
   document.body.classList.toggle('hide-drive-config', !settings.showDriveConfig);
   document.body.classList.toggle('hide-estado-col', !settings.showEstadoCol);
+  if (!settings.showEstadoCol && state.filter !== 'todos') {
+    state.filter = 'todos';
+    segmentButtons.forEach((b) => {
+      const isTodos = b.dataset.filter === 'todos';
+      b.classList.toggle('active', isTodos);
+      b.setAttribute('aria-selected', isTodos ? 'true' : 'false');
+    });
+  }
   if (adminToggleSort) adminToggleSort.checked = Boolean(settings.showSortToggle);
   if (adminToggleDrive) adminToggleDrive.checked = Boolean(settings.showDriveConfig);
   if (adminToggleEstado) adminToggleEstado.checked = Boolean(settings.showEstadoCol);
@@ -2443,6 +2451,7 @@ function bindEvents() {
   });
 
   const handleAdminToggleChange = () => {
+    const filterWasActive = state.filter !== 'todos';
     const next = {
       showSortToggle: Boolean(adminToggleSort?.checked),
       showDriveConfig: Boolean(adminToggleDrive?.checked),
@@ -2450,6 +2459,9 @@ function bindEvents() {
     };
     saveAdminSettings(next);
     applyAdminSettings(next);
+    if (!next.showEstadoCol && filterWasActive) {
+      refreshWorkspace();
+    }
   };
   adminToggleSort?.addEventListener('change', handleAdminToggleChange);
   adminToggleDrive?.addEventListener('change', handleAdminToggleChange);

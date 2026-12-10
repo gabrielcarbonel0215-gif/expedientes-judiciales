@@ -8,7 +8,7 @@
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&family=Instrument+Sans:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261210-9" />
+  <link rel="stylesheet" href="styles.css?v=20261210-10" />
 </head>
 <body>
   <!-- 1. Pantalla de Inicio: Selector de Personas -->
@@ -197,17 +197,17 @@
             <div class="kpi-value" id="kpiTotal">0</div>
           </article>
 
-          <article class="kpi-card">
+          <article class="kpi-card kpi-card-status">
             <span class="kpi-label">Pendientes</span>
             <div class="kpi-value" id="kpiPendientes">0</div>
           </article>
 
-          <article class="kpi-card">
+          <article class="kpi-card kpi-card-status">
             <span class="kpi-label">Revisados</span>
             <div class="kpi-value" id="kpiRevisados">0</div>
           </article>
 
-          <article class="kpi-card">
+          <article class="kpi-card kpi-card-status">
             <span class="kpi-label">Sin Revisar</span>
             <div class="kpi-value" id="kpiSinRevisar">0</div>
           </article>
@@ -1152,8 +1152,8 @@
 
         <label class="admin-toggle-row">
           <div class="admin-toggle-copy">
-            <strong>Columna "Estado y revisión"</strong>
-            <span>Muestra el estado (Al día / Pendiente), fecha y switch de revisión</span>
+            <strong>Estado y revisión</strong>
+            <span>Muestra la columna, filtros (Pendientes/Revisados) y contadores</span>
           </div>
           <span class="ios-switch">
             <input type="checkbox" id="adminToggleEstado" />
@@ -1168,6 +1168,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20261210-8"></script>
+  <script type="module" src="js/app.js?v=20261210-9"></script>
 </body>
 </html>

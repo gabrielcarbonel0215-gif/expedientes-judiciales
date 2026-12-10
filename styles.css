@@ -4091,8 +4091,14 @@ body.hide-drive-config #actDriveHint {
 }
 
 body.hide-estado-col .col-estado-revision,
-body.hide-estado-col .mobile-card-footer {
+body.hide-estado-col .mobile-card-footer,
+body.hide-estado-col .kpi-card-status,
+body.hide-estado-col .segmented-control {
   display: none !important;
+}
+
+body.hide-estado-col .kpi-grid {
+  grid-template-columns: minmax(200px, 260px);
 }
 
 .btn-admin-topbar .material-symbols-outlined {
