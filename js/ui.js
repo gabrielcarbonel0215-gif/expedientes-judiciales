@@ -432,8 +432,8 @@ function renderActuacionesCell(item) {
   const latestRes = resList[0];
   const latestEsc = escList[0];
 
-  const resLabel = latestRes ? escapeHtml(latestRes.titulo) : 'Resoluciones';
-  const escLabel = latestEsc ? escapeHtml(latestEsc.titulo) : 'Escritos';
+  const resLabel = 'Resoluciones';
+  const escLabel = 'Escritos';
 
   const resTitle = latestRes
     ? `Resoluciones (${resList.length}) · Última: ${latestRes.titulo}${latestRes.fecha ? ` (${latestRes.fecha})` : ''}`
