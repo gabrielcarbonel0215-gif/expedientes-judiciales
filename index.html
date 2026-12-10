@@ -8,7 +8,7 @@
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&family=Instrument+Sans:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261210-7" />
+  <link rel="stylesheet" href="styles.css?v=20261210-8" />
 </head>
 <body>
   <!-- 1. Pantalla de Inicio: Selector de Personas -->
@@ -44,6 +44,10 @@
       <button type="button" class="cloud-pill cloud-pill-action" id="btnOpenRestoreBackup" title="Restaurar desde un archivo de respaldo">
         <span class="material-symbols-outlined" aria-hidden="true">restore</span>
         <span>Restaurar respaldo</span>
+      </button>
+      <button type="button" class="cloud-pill cloud-pill-action cloud-pill-admin" id="btnOpenAdminWelcome" title="Panel de Administrador" aria-label="Panel de Administrador">
+        <span class="material-symbols-outlined" aria-hidden="true">settings</span>
+        <span>Admin</span>
       </button>
     </footer>
   </section>
@@ -141,6 +145,10 @@
               <polyline points="3 6 5 6 21 6"></polyline>
               <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
             </svg>
+          </button>
+
+          <button type="button" class="btn-ghost btn-clear-list btn-admin-topbar" id="btnOpenAdminTopbar" title="Panel de Administrador" aria-label="Panel de Administrador">
+            <span class="material-symbols-outlined" aria-hidden="true">settings</span>
           </button>
 
           <button type="button" class="btn-primary" id="btnNewExpediente">
@@ -266,7 +274,7 @@
                   <th>Partes procesales</th>
                   <th>Juzgado / Especialista</th>
                   <th>Actuaciones</th>
-                  <th class="th-right">Estado y revisión</th>
+                  <th class="th-right col-estado-revision">Estado y revisión</th>
                 </tr>
               </thead>
               <tbody id="tableBody">
@@ -1080,6 +1088,86 @@
     </form>
   </div>
 
-  <script type="module" src="js/app.js?v=20261210-7"></script>
+  <!-- 15. Modal: Panel de Administrador -->
+  <div class="backdrop hidden" id="adminPanelBackdrop" aria-hidden="true"></div>
+  <div class="mini-modal admin-panel-modal hidden" id="adminPanelModal" role="dialog" aria-modal="true" aria-labelledby="adminPanelTitle">
+    <div class="mini-modal-header">
+      <div>
+        <h2 id="adminPanelTitle">Panel de Administrador</h2>
+        <p class="duplicates-modal-subtitle" id="adminPanelSubtitle">Ingresa el PIN para administrar opciones visibles</p>
+      </div>
+      <button type="button" class="btn-icon-close" id="btnCloseAdminPanel" aria-label="Cerrar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <form id="adminPinForm" class="mini-modal-body">
+      <div class="settings-card">
+        <div class="field-item">
+          <label for="admin_pin_input">PIN de administrador <span class="req">*</span></label>
+          <input
+            type="password"
+            id="admin_pin_input"
+            name="pin"
+            inputmode="numeric"
+            placeholder="Ingresa el PIN"
+            autocomplete="off"
+            required
+          />
+          <p class="field-error hidden" id="adminPinError">PIN incorrecto</p>
+        </div>
+      </div>
+      <div class="mini-modal-footer">
+        <button type="button" class="btn-secondary" id="btnCancelAdminPin">Cancelar</button>
+        <button type="submit" class="btn-primary">Entrar</button>
+      </div>
+    </form>
+
+    <div id="adminControlsBody" class="mini-modal-body hidden">
+      <div class="settings-card admin-toggles-list">
+        <label class="admin-toggle-row">
+          <div class="admin-toggle-copy">
+            <strong>Botón "Más completos primero"</strong>
+            <span>Muestra el selector de ordenamiento junto a los filtros</span>
+          </div>
+          <span class="ios-switch">
+            <input type="checkbox" id="adminToggleSort" />
+            <span class="ios-slider"></span>
+          </span>
+        </label>
+
+        <label class="admin-toggle-row">
+          <div class="admin-toggle-copy">
+            <strong>Botón "Google Drive"</strong>
+            <span>Muestra el botón de configuración de Drive en Actuaciones</span>
+          </div>
+          <span class="ios-switch">
+            <input type="checkbox" id="adminToggleDrive" />
+            <span class="ios-slider"></span>
+          </span>
+        </label>
+
+        <label class="admin-toggle-row">
+          <div class="admin-toggle-copy">
+            <strong>Columna "Estado y revisión"</strong>
+            <span>Muestra el estado (Al día / Pendiente), fecha y switch de revisión</span>
+          </div>
+          <span class="ios-switch">
+            <input type="checkbox" id="adminToggleEstado" />
+            <span class="ios-slider"></span>
+          </span>
+        </label>
+      </div>
+
+      <div class="mini-modal-footer">
+        <button type="button" class="btn-primary" id="btnDoneAdminPanel">Listo</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js?v=20261210-8"></script>
 </body>
 </html>

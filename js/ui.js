@@ -560,7 +560,7 @@ export function renderExpedientes(
           <td>
             ${renderActuacionesCell(item)}
           </td>
-          <td>
+          <td class="col-estado-revision">
             <div class="estado-cell">
               ${
                 item.archivado
