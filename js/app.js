@@ -40,7 +40,7 @@ import {
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261210-4';
+} from './ui.js?v=20261210-6';
 import {
   analyzeImportDuplicates,
   buildWhatsAppUrl,
@@ -106,6 +106,10 @@ const syncStatusText = document.getElementById('syncStatusText');
 const welcomeSyncStatus = document.getElementById('welcomeSyncStatus');
 const welcomeSyncSpinner = document.getElementById('welcomeSyncSpinner');
 const welcomeSyncText = document.getElementById('welcomeSyncText');
+const sidebarSyncStatus = document.getElementById('sidebarSyncStatus');
+const sidebarSyncSpinner = document.getElementById('sidebarSyncSpinner');
+const sidebarSyncText = document.getElementById('sidebarSyncText');
+const sidebarSyncMeta = document.getElementById('sidebarSyncMeta');
 const activePersonaAvatar = document.getElementById('activePersonaAvatar');
 const activePersonaName = document.getElementById('activePersonaName');
 const sidebar = document.getElementById('sidebar');
@@ -345,7 +349,8 @@ function updateSyncUi(syncState) {
 
   [
     { el: syncStatus, spinner: syncSpinner, text: syncStatusText },
-    { el: welcomeSyncStatus, spinner: welcomeSyncSpinner, text: welcomeSyncText }
+    { el: welcomeSyncStatus, spinner: welcomeSyncSpinner, text: welcomeSyncText },
+    { el: sidebarSyncStatus, spinner: sidebarSyncSpinner, text: sidebarSyncText }
   ].forEach(({ el, spinner, text }) => {
     if (!el) return;
     applyStatusClasses(el, syncState.mode);
@@ -354,6 +359,17 @@ function updateSyncUi(syncState) {
     if (spinner) spinner.classList.toggle('hidden', !isSyncing);
     if (text) text.textContent = syncState.message;
   });
+
+  if (sidebarSyncMeta) {
+    sidebarSyncMeta.textContent =
+      syncState.mode === 'syncing'
+        ? 'Actualizando...'
+        : syncState.mode === 'pending'
+          ? 'Cambios locales'
+          : syncState.mode === 'error'
+            ? 'Sin conexión'
+            : 'Sincronizado';
+  }
 }
 
 function getPersonaExpedientes() {
