@@ -40,7 +40,7 @@ import {
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261210-7';
+} from './ui.js?v=20261210-8';
 import {
   analyzeImportDuplicates,
   buildWhatsAppUrl,
@@ -68,6 +68,14 @@ const EDITOR_PINS_BY_PERSONA = {
 };
 
 const EDITOR_SESSION_KEY = 'expedientes_editor_unlocked_v1';
+const ADMIN_SETTINGS_KEY = 'expedientes_admin_settings_v1';
+const ADMIN_PIN = '1234';
+const DEFAULT_ADMIN_SETTINGS = {
+  showSortToggle: false,
+  showDriveConfig: false,
+  showEstadoCol: false
+};
+let adminUnlockedInSession = false;
 const AUTO_SYNC_INTERVAL_MS = 20000;
 const FOCUS_SYNC_THROTTLE_MS = 2000;
 
@@ -286,6 +294,90 @@ const editorPinSubtitle = document.getElementById('editorPinSubtitle');
 const editorPinForm = document.getElementById('editorPinForm');
 const editorPinInput = document.getElementById('editor_pin_input');
 const editorPinError = document.getElementById('editorPinError');
+
+// Admin Panel Controls
+const adminPanelBackdrop = document.getElementById('adminPanelBackdrop');
+const adminPanelModal = document.getElementById('adminPanelModal');
+const adminPanelSubtitle = document.getElementById('adminPanelSubtitle');
+const adminPinForm = document.getElementById('adminPinForm');
+const adminPinInput = document.getElementById('admin_pin_input');
+const adminPinError = document.getElementById('adminPinError');
+const adminControlsBody = document.getElementById('adminControlsBody');
+const adminToggleSort = document.getElementById('adminToggleSort');
+const adminToggleDrive = document.getElementById('adminToggleDrive');
+const adminToggleEstado = document.getElementById('adminToggleEstado');
+
+function loadAdminSettings() {
+  try {
+    const raw = localStorage.getItem(ADMIN_SETTINGS_KEY);
+    if (!raw) return { ...DEFAULT_ADMIN_SETTINGS };
+    const parsed = JSON.parse(raw);
+    return {
+      showSortToggle: Boolean(parsed?.showSortToggle),
+      showDriveConfig: Boolean(parsed?.showDriveConfig),
+      showEstadoCol: Boolean(parsed?.showEstadoCol)
+    };
+  } catch {
+    return { ...DEFAULT_ADMIN_SETTINGS };
+  }
+}
+
+function saveAdminSettings(settings) {
+  try {
+    localStorage.setItem(ADMIN_SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // Ignorar si localStorage no está disponible
+  }
+}
+
+function applyAdminSettings(settings = loadAdminSettings()) {
+  document.body.classList.toggle('hide-sort-toggle', !settings.showSortToggle);
+  document.body.classList.toggle('hide-drive-config', !settings.showDriveConfig);
+  document.body.classList.toggle('hide-estado-col', !settings.showEstadoCol);
+  if (adminToggleSort) adminToggleSort.checked = Boolean(settings.showSortToggle);
+  if (adminToggleDrive) adminToggleDrive.checked = Boolean(settings.showDriveConfig);
+  if (adminToggleEstado) adminToggleEstado.checked = Boolean(settings.showEstadoCol);
+}
+
+function showAdminControlsView() {
+  const settings = loadAdminSettings();
+  applyAdminSettings(settings);
+  adminPinForm?.classList.add('hidden');
+  adminControlsBody?.classList.remove('hidden');
+  if (adminPanelSubtitle) {
+    adminPanelSubtitle.textContent = 'Activa o desactiva funciones visibles en la interfaz';
+  }
+}
+
+function openAdminPanelModal() {
+  if (!adminPanelModal || !adminPanelBackdrop) return;
+  adminPinForm?.reset();
+  adminPinError?.classList.add('hidden');
+  adminPinInput?.classList.remove('is-shaking');
+
+  if (adminUnlockedInSession) {
+    showAdminControlsView();
+  } else {
+    adminControlsBody?.classList.add('hidden');
+    adminPinForm?.classList.remove('hidden');
+    if (adminPanelSubtitle) {
+      adminPanelSubtitle.textContent = 'Ingresa el PIN para administrar opciones visibles';
+    }
+  }
+
+  adminPanelBackdrop.classList.remove('hidden');
+  adminPanelModal.classList.remove('hidden');
+  pushModalHistory('adminPanel');
+  if (!adminUnlockedInSession) {
+    setTimeout(() => adminPinInput?.focus(), 20);
+  }
+}
+
+function closeAdminPanelModal(silent = false) {
+  adminPanelBackdrop?.classList.add('hidden');
+  adminPanelModal?.classList.add('hidden');
+  if (!silent) popModalHistory('adminPanel');
+}
 
 function getEditorPinForPersona(persona) {
   const keys = [
@@ -513,7 +605,8 @@ function isAnyModalOpen() {
     avatarModal,
     duplicatesModal,
     restoreBackupModal,
-    actuacionesModal
+    actuacionesModal,
+    adminPanelModal
   ].some((modal) => modal && !modal.classList.contains('hidden'));
 }
 
@@ -531,6 +624,7 @@ function closeAllModalsSilently() {
   if (docViewerModal && !docViewerModal.classList.contains('hidden')) closeDocViewerModal(true);
   if (driveConfigModal && !driveConfigModal.classList.contains('hidden')) closeDriveConfigModal(true);
   if (actuacionesModal && !actuacionesModal.classList.contains('hidden')) closeActuacionesModal(true);
+  if (adminPanelModal && !adminPanelModal.classList.contains('hidden')) closeAdminPanelModal(true);
 }
 
 const avatarModal = document.getElementById('avatarModal');
@@ -2324,6 +2418,43 @@ function bindEvents() {
   document.getElementById('btnCancelRestoreBackup').addEventListener('click', () => closeRestoreBackupModal());
   restoreBackupBackdrop.addEventListener('click', () => closeRestoreBackupModal());
 
+  // Admin Panel Triggers
+  document.getElementById('btnOpenAdminWelcome')?.addEventListener('click', openAdminPanelModal);
+  document.getElementById('btnOpenAdminTopbar')?.addEventListener('click', openAdminPanelModal);
+  document.getElementById('btnCloseAdminPanel')?.addEventListener('click', () => closeAdminPanelModal());
+  document.getElementById('btnCancelAdminPin')?.addEventListener('click', () => closeAdminPanelModal());
+  document.getElementById('btnDoneAdminPanel')?.addEventListener('click', () => closeAdminPanelModal());
+  adminPanelBackdrop?.addEventListener('click', () => closeAdminPanelModal());
+
+  adminPinForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const entered = adminPinInput?.value.trim() || '';
+    if (entered !== ADMIN_PIN) {
+      adminPinError?.classList.remove('hidden');
+      if (adminPinInput) {
+        triggerInputShake(adminPinInput);
+        adminPinInput.focus();
+        adminPinInput.select();
+      }
+      return;
+    }
+    adminUnlockedInSession = true;
+    showAdminControlsView();
+  });
+
+  const handleAdminToggleChange = () => {
+    const next = {
+      showSortToggle: Boolean(adminToggleSort?.checked),
+      showDriveConfig: Boolean(adminToggleDrive?.checked),
+      showEstadoCol: Boolean(adminToggleEstado?.checked)
+    };
+    saveAdminSettings(next);
+    applyAdminSettings(next);
+  };
+  adminToggleSort?.addEventListener('change', handleAdminToggleChange);
+  adminToggleDrive?.addEventListener('change', handleAdminToggleChange);
+  adminToggleEstado?.addEventListener('change', handleAdminToggleChange);
+
   restoreBackupFile.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     pendingRestorePayload = null;
@@ -2813,6 +2944,7 @@ function bindEvents() {
         return;
       }
       if (!actuacionesModal.classList.contains('hidden')) closeActuacionesModal();
+      if (adminPanelModal && !adminPanelModal.classList.contains('hidden')) closeAdminPanelModal();
     }
   });
 
@@ -2835,6 +2967,7 @@ function bindEvents() {
 }
 
 // Init
+applyAdminSettings();
 subscribeSyncStatus(updateSyncUi);
 bindEvents();
 loadData();
