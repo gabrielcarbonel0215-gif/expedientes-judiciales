@@ -1468,6 +1468,10 @@ button {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  min-width: 240px;
+}
+
+.juzgado-stack {
   max-width: 240px;
 }
 

@@ -32,7 +32,7 @@ import {
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261207-5';
+} from './ui.js?v=20261210-1';
 import {
   analyzeImportDuplicates,
   buildWhatsAppUrl,

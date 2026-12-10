@@ -232,10 +232,9 @@ export function renderSidebar(
   ESPECIALIDADES.forEach((esp) => {
     counts[esp.name] = 0;
   });
-
   activeItems.forEach((item) => {
-    const meta = getEspecialidadMeta(item.especialidad);
-    counts[meta.name] = (counts[meta.name] || 0) + 1;
+    const key = counts[item.especialidad] !== undefined ? item.especialidad : 'Otros';
+    counts[key] += 1;
   });
 
   const isAllActive = !activeGrupo && activeEspecialidad === 'Todas';
@@ -460,10 +459,6 @@ export function renderExpedientes(
             </div>
           </td>
           <td>
-            <div class="cell-primary">${escapeHtml(item.juzgado_sala || '—')}</div>
-            <div class="cell-secondary">${escapeHtml(item.especialista_legal || 'Sin especialista/fiscal')}</div>
-          </td>
-          <td>
             <div class="partes-stack">
               <div class="parte-line">
                 <span class="parte-role">DTE:</span>
@@ -474,6 +469,12 @@ export function renderExpedientes(
                 ${renderParteName(item.demandado, isDdoPat, 'cell-secondary')}
               </div>
               ${renderPhoneActions(item.telefono_demandante)}
+            </div>
+          </td>
+          <td>
+            <div class="juzgado-stack">
+              <div class="cell-primary">${escapeHtml(item.juzgado_sala || '—')}</div>
+              <div class="cell-secondary">${escapeHtml(item.especialista_legal || 'Sin especialista/fiscal')}</div>
             </div>
           </td>
           <td>
