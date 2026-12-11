@@ -1423,16 +1423,16 @@ button {
   table-layout: fixed;
 }
 
-.expedientes-table th:nth-child(1) { width: 22%; }
-.expedientes-table th:nth-child(2) { width: 27%; }
-.expedientes-table th:nth-child(3) { width: 21%; }
-.expedientes-table th:nth-child(4) { width: 176px; }
+.expedientes-table th:nth-child(1) { width: 21%; }
+.expedientes-table th:nth-child(2) { width: 25%; }
+.expedientes-table th:nth-child(3) { width: 20%; }
+.expedientes-table th:nth-child(4) { width: 220px; }
 .expedientes-table th:nth-child(5) { width: 172px; }
 
-body.hide-estado-col .expedientes-table th:nth-child(1) { width: 25%; }
-body.hide-estado-col .expedientes-table th:nth-child(2) { width: 35%; }
-body.hide-estado-col .expedientes-table th:nth-child(3) { width: 24%; }
-body.hide-estado-col .expedientes-table th:nth-child(4) { width: 185px; }
+body.hide-estado-col .expedientes-table th:nth-child(1) { width: 23%; }
+body.hide-estado-col .expedientes-table th:nth-child(2) { width: 33%; }
+body.hide-estado-col .expedientes-table th:nth-child(3) { width: 22%; }
+body.hide-estado-col .expedientes-table th:nth-child(4) { width: 225px; }
 
 .expedientes-table th {
   padding: 12px 14px;
@@ -1464,7 +1464,6 @@ body.hide-estado-col .expedientes-table th:nth-child(4) { width: 185px; }
 }
 
 .expedientes-table tbody tr {
-  cursor: pointer;
   transition: background-color 0.15s ease;
 }
 
@@ -2579,7 +2578,6 @@ body.hide-estado-col .expedientes-table th:nth-child(4) { width: 185px; }
     border-radius: var(--radius-lg);
     padding: 16px;
     box-shadow: var(--shadow-sm);
-    cursor: pointer;
     transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
   }
 
@@ -3436,12 +3434,66 @@ body.hide-estado-col .expedientes-table th:nth-child(4) { width: 185px; }
 /* ==========================================================================
    Actuaciones (Botones en Tabla + Modal Resoluciones y Escritos)
    ========================================================================== */
+.actuaciones-cell-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .actuaciones-stack {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  min-width: 146px;
-  max-width: 165px;
+  flex: 1;
+  min-width: 142px;
+  max-width: 162px;
+}
+
+.btn-row-edit {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #64748B;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-row-edit .material-symbols-outlined {
+  font-size: 16px;
+}
+
+.btn-row-edit:hover {
+  background: #EFF6FF;
+  color: #2563EB;
+  border-color: #BFDBFE;
+}
+
+.mobile-card-top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.copyable-field {
+  cursor: copy;
+  border-radius: 5px;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.copyable-field:hover {
+  background-color: rgba(37, 99, 235, 0.08);
+  color: #1D4ED8;
+}
+
+.copyable-field.is-copied {
+  background-color: #DCFCE7;
+  color: #15803D;
 }
 
 .actuacion-chip {

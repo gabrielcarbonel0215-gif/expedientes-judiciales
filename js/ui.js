@@ -406,12 +406,18 @@ export function renderKpis(scopedItems) {
   document.getElementById('kpiSinRevisar').textContent = sinRevisar;
 }
 
-function renderParteName(name, isPatrocinado, secondaryClass = '') {
-  const safeName = escapeHtml(name || '—');
-  if (isPatrocinado && name) {
-    return `<span class="patrocinado-badge">${safeName}</span>`;
+function renderParteName(name, isPatrocinado, secondaryClass = '', copyLabel = '') {
+  const clean = String(name || '').trim();
+  const safeName = escapeHtml(clean || '—');
+  const copyAttrs = clean
+    ? ` data-copy="${escapeHtml(clean)}"${copyLabel ? ` data-copy-label="${escapeHtml(copyLabel)}"` : ''} title="Clic para copiar"`
+    : '';
+  const copyCls = clean ? ' copyable-field' : '';
+  if (isPatrocinado && clean) {
+    return `<span class="patrocinado-badge${copyCls}"${copyAttrs}>${safeName}</span>`;
   }
-  return secondaryClass ? `<span class="${secondaryClass}">${safeName}</span>` : `<span>${safeName}</span>`;
+  const cls = [secondaryClass, copyCls.trim()].filter(Boolean).join(' ');
+  return cls ? `<span class="${cls}"${copyAttrs}>${safeName}</span>` : `<span${copyAttrs}>${safeName}</span>`;
 }
 
 function renderUnarchiveButton(item) {
@@ -447,7 +453,7 @@ export function getEffectiveResoluciones(item) {
   return [];
 }
 
-function renderActuacionesCell(item) {
+function renderActuacionesCell(item, { includeEditBtn = false } = {}) {
   const id = escapeHtml(item.id);
   const resList = getEffectiveResoluciones(item);
   const escList = Array.isArray(item.escritos) ? item.escritos : [];
@@ -465,7 +471,7 @@ function renderActuacionesCell(item) {
     ? `Escritos (${escList.length}) · Último: ${latestEsc.titulo}${latestEsc.fecha ? ` (${latestEsc.fecha})` : ''}`
     : 'Abrir lista de escritos';
 
-  return `
+  const stackMarkup = `
     <div class="actuaciones-stack">
       <button type="button" class="actuacion-chip is-resoluciones${resList.length ? ' has-items' : ''}" data-action="open-actuaciones" data-tab="resoluciones" data-id="${id}" title="${escapeHtml(resTitle)}">
         <span class="actuacion-chip-main">
@@ -480,6 +486,17 @@ function renderActuacionesCell(item) {
           <span class="actuacion-chip-label">${escLabel}</span>
         </span>
         <span class="actuacion-chip-count">${escList.length}</span>
+      </button>
+    </div>
+  `;
+
+  if (!includeEditBtn) return stackMarkup;
+
+  return `
+    <div class="actuaciones-cell-wrap">
+      ${stackMarkup}
+      <button type="button" class="btn-row-edit" data-action="edit-expediente" data-id="${id}" title="Editar expediente" aria-label="Editar expediente">
+        <span class="material-symbols-outlined" aria-hidden="true">edit</span>
       </button>
     </div>
   `;
@@ -531,34 +548,34 @@ export function renderExpedientes(
       return `
         <tr data-id="${id}">
           <td>
-            <div class="cell-exp-code">${escapeHtml(item.expediente)}</div>
+            <div class="cell-exp-code copyable-field" data-copy="${escapeHtml(item.expediente)}" data-copy-label="Expediente" title="Clic para copiar">${escapeHtml(item.expediente)}</div>
             <div class="tags-row">
               ${renderSpecialtyChip(item.especialidad)}
-              ${item.grupo ? `<span class="grupo-tag">${escapeHtml(item.grupo)}</span>` : ''}
-              ${item.materia ? `<span class="materia-inline">${escapeHtml(item.materia)}</span>` : ''}
+              ${item.grupo ? `<span class="grupo-tag copyable-field" data-copy="${escapeHtml(item.grupo)}" data-copy-label="Sección" title="Clic para copiar">${escapeHtml(item.grupo)}</span>` : ''}
+              ${item.materia ? `<span class="materia-inline copyable-field" data-copy="${escapeHtml(item.materia)}" data-copy-label="Materia" title="Clic para copiar">${escapeHtml(item.materia)}</span>` : ''}
             </div>
           </td>
           <td>
             <div class="partes-stack">
               <div class="parte-line">
                 <span class="parte-role">DTE</span>
-                ${renderParteName(item.demandante, isDtePat, 'parte-dte-name')}
+                ${renderParteName(item.demandante, isDtePat, 'parte-dte-name', 'Demandante')}
               </div>
               <div class="parte-line">
                 <span class="parte-role">DDO</span>
-                ${renderParteName(item.demandado, isDdoPat, 'cell-secondary')}
+                ${renderParteName(item.demandado, isDdoPat, 'cell-secondary', 'Demandado')}
               </div>
               ${renderPhoneActions(item.telefono_demandante)}
             </div>
           </td>
           <td>
             <div class="juzgado-stack">
-              <div class="cell-primary">${escapeHtml(item.juzgado_sala || '—')}</div>
-              <div class="cell-secondary">${escapeHtml(item.especialista_legal || 'Sin especialista/fiscal')}</div>
+              <div class="cell-primary${item.juzgado_sala ? ' copyable-field' : ''}"${item.juzgado_sala ? ` data-copy="${escapeHtml(item.juzgado_sala)}" data-copy-label="Juzgado" title="Clic para copiar"` : ''}>${escapeHtml(item.juzgado_sala || '—')}</div>
+              <div class="cell-secondary${item.especialista_legal ? ' copyable-field' : ''}"${item.especialista_legal ? ` data-copy="${escapeHtml(item.especialista_legal)}" data-copy-label="Especialista" title="Clic para copiar"` : ''}>${escapeHtml(item.especialista_legal || 'Sin especialista/fiscal')}</div>
             </div>
           </td>
           <td>
-            ${renderActuacionesCell(item)}
+            ${renderActuacionesCell(item, { includeEditBtn: true })}
           </td>
           <td class="col-estado-revision">
             <div class="estado-cell">
@@ -590,20 +607,25 @@ export function renderExpedientes(
         <article class="mobile-card" data-id="${id}">
           <div class="mobile-card-top">
             <div>
-              <div class="cell-primary">${escapeHtml(item.expediente)}</div>
+              <div class="cell-primary copyable-field" data-copy="${escapeHtml(item.expediente)}" data-copy-label="Expediente" title="Clic para copiar">${escapeHtml(item.expediente)}</div>
               <div class="tags-row">
                 ${renderSpecialtyChip(item.especialidad)}
-                ${item.grupo ? `<span class="grupo-tag">${escapeHtml(item.grupo)}</span>` : ''}
-                ${item.materia ? `<span class="materia-tag">${escapeHtml(item.materia)}</span>` : ''}
+                ${item.grupo ? `<span class="grupo-tag copyable-field" data-copy="${escapeHtml(item.grupo)}" data-copy-label="Sección" title="Clic para copiar">${escapeHtml(item.grupo)}</span>` : ''}
+                ${item.materia ? `<span class="materia-tag copyable-field" data-copy="${escapeHtml(item.materia)}" data-copy-label="Materia" title="Clic para copiar">${escapeHtml(item.materia)}</span>` : ''}
               </div>
             </div>
-            ${renderFechaRevision(item.fecha_revision)}
+            <div class="mobile-card-top-actions">
+              ${renderFechaRevision(item.fecha_revision)}
+              <button type="button" class="btn-row-edit" data-action="edit-expediente" data-id="${id}" title="Editar expediente" aria-label="Editar expediente">
+                <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+              </button>
+            </div>
           </div>
 
           <div class="mobile-card-meta">
-            <div><strong>Juzgado:</strong> ${escapeHtml(item.juzgado_sala || '—')}</div>
-            <div><strong>Demandante/Agraviado:</strong> ${renderParteName(item.demandante, isDtePat)}</div>
-            <div><strong>Demandado/Imputado:</strong> ${renderParteName(item.demandado, isDdoPat)}</div>
+            <div><strong>Juzgado:</strong> <span${item.juzgado_sala ? ` class="copyable-field" data-copy="${escapeHtml(item.juzgado_sala)}" data-copy-label="Juzgado" title="Clic para copiar"` : ''}>${escapeHtml(item.juzgado_sala || '—')}</span></div>
+            <div><strong>Demandante/Agraviado:</strong> ${renderParteName(item.demandante, isDtePat, '', 'Demandante')}</div>
+            <div><strong>Demandado/Imputado:</strong> ${renderParteName(item.demandado, isDdoPat, '', 'Demandado')}</div>
             ${renderActuacionesCell(item)}
             ${renderPhoneActions(item.telefono_demandante)}
           </div>

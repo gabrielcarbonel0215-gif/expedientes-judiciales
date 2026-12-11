@@ -40,7 +40,7 @@ import {
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261210-8';
+} from './ui.js?v=20261210-9';
 import {
   analyzeImportDuplicates,
   buildWhatsAppUrl,
@@ -1684,14 +1684,33 @@ async function handleTogglePendiente(id) {
   }
 }
 
-async function copyPhoneToClipboard(phone) {
-  if (!phone) return;
+async function copyTextToClipboard(text, label = '', el = null) {
+  const value = String(text || '').trim();
+  if (!value) return;
   try {
-    await navigator.clipboard.writeText(phone);
-    showToast(`Teléfono copiado: ${phone}`);
+    await navigator.clipboard.writeText(value);
   } catch {
-    showToast('No se pudo copiar el teléfono');
+    const ta = document.createElement('textarea');
+    ta.value = value;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+    } finally {
+      document.body.removeChild(ta);
+    }
   }
+  if (el) {
+    el.classList.add('is-copied');
+    setTimeout(() => el.classList.remove('is-copied'), 700);
+  }
+  showToast(label ? `${label} copiado: ${value}` : `Copiado: ${value}`);
+}
+
+async function copyPhoneToClipboard(phone) {
+  await copyTextToClipboard(phone, 'Teléfono');
 }
 
 async function handleUnarchiveExpediente(id) {
@@ -1762,9 +1781,18 @@ function setupListInteractions(container) {
       return;
     }
 
-    const rowOrCard = e.target.closest('[data-id]');
-    if (rowOrCard) {
-      openEditModal(rowOrCard.dataset.id);
+    const editBtn = e.target.closest('[data-action="edit-expediente"]');
+    if (editBtn) {
+      e.stopPropagation();
+      openEditModal(editBtn.dataset.id);
+      return;
+    }
+
+    const copyEl = e.target.closest('[data-copy]');
+    if (copyEl) {
+      if (window.getSelection()?.toString().trim()) return;
+      e.stopPropagation();
+      copyTextToClipboard(copyEl.dataset.copy, copyEl.dataset.copyLabel || '', copyEl);
     }
   });
 
