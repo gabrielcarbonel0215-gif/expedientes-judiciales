@@ -3498,8 +3498,9 @@ body.hide-estado-col .expedientes-table th:nth-child(4) { width: 235px; }
 }
 
 .copyable-field.is-copied {
-  background-color: #DCFCE7;
-  color: #15803D;
+  background-color: #DBEAFE;
+  color: #1E40AF;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18);
 }
 
 .actuacion-chip {
