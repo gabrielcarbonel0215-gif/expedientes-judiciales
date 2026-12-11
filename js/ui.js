@@ -453,7 +453,7 @@ export function getEffectiveResoluciones(item) {
   return [];
 }
 
-function renderActuacionesCell(item, { includeEditBtn = false } = {}) {
+function renderActuacionesCell(item) {
   const id = escapeHtml(item.id);
   const resList = getEffectiveResoluciones(item);
   const escList = Array.isArray(item.escritos) ? item.escritos : [];
@@ -471,7 +471,7 @@ function renderActuacionesCell(item, { includeEditBtn = false } = {}) {
     ? `Escritos (${escList.length}) · Último: ${latestEsc.titulo}${latestEsc.fecha ? ` (${latestEsc.fecha})` : ''}`
     : 'Abrir lista de escritos';
 
-  const stackMarkup = `
+  return `
     <div class="actuaciones-stack">
       <button type="button" class="actuacion-chip is-resoluciones${resList.length ? ' has-items' : ''}" data-action="open-actuaciones" data-tab="resoluciones" data-id="${id}" title="${escapeHtml(resTitle)}">
         <span class="actuacion-chip-main">
@@ -486,17 +486,6 @@ function renderActuacionesCell(item, { includeEditBtn = false } = {}) {
           <span class="actuacion-chip-label">${escLabel}</span>
         </span>
         <span class="actuacion-chip-count">${escList.length}</span>
-      </button>
-    </div>
-  `;
-
-  if (!includeEditBtn) return stackMarkup;
-
-  return `
-    <div class="actuaciones-cell-wrap">
-      ${stackMarkup}
-      <button type="button" class="btn-row-edit" data-action="edit-expediente" data-id="${id}" title="Editar expediente" aria-label="Editar expediente">
-        <span class="material-symbols-outlined" aria-hidden="true">edit</span>
       </button>
     </div>
   `;
@@ -575,7 +564,7 @@ export function renderExpedientes(
             </div>
           </td>
           <td>
-            ${renderActuacionesCell(item, { includeEditBtn: true })}
+            ${renderActuacionesCell(item)}
           </td>
           <td class="col-estado-revision">
             <div class="estado-cell">
@@ -590,6 +579,13 @@ export function renderExpedientes(
                     ${renderRevisadoSwitch(item, isReadOnly)}
                   `
               }
+            </div>
+          </td>
+          <td class="col-row-actions">
+            <div class="row-actions-center">
+              <button type="button" class="btn-row-edit" data-action="edit-expediente" data-id="${id}" title="Editar expediente" aria-label="Editar expediente">
+                <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+              </button>
             </div>
           </td>
         </tr>

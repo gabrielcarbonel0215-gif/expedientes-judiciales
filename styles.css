@@ -1426,13 +1426,15 @@ button {
 .expedientes-table th:nth-child(1) { width: 21%; }
 .expedientes-table th:nth-child(2) { width: 25%; }
 .expedientes-table th:nth-child(3) { width: 20%; }
-.expedientes-table th:nth-child(4) { width: 235px; }
-.expedientes-table th:nth-child(5) { width: 165px; }
+.expedientes-table th:nth-child(4) { width: 184px; }
+.expedientes-table th:nth-child(5) { width: 162px; }
+.expedientes-table th:nth-child(6) { width: 76px; }
 
 body.hide-estado-col .expedientes-table th:nth-child(1) { width: 24%; }
-body.hide-estado-col .expedientes-table th:nth-child(2) { width: 32%; }
-body.hide-estado-col .expedientes-table th:nth-child(3) { width: 22%; }
-body.hide-estado-col .expedientes-table th:nth-child(4) { width: 235px; }
+body.hide-estado-col .expedientes-table th:nth-child(2) { width: 33%; }
+body.hide-estado-col .expedientes-table th:nth-child(3) { width: 23%; }
+body.hide-estado-col .expedientes-table th:nth-child(4) { width: 190px; }
+body.hide-estado-col .expedientes-table th:nth-child(6) { width: 76px; }
 
 .expedientes-table th {
   padding: 12px 14px;
@@ -3434,16 +3436,22 @@ body.hide-estado-col .expedientes-table th:nth-child(4) { width: 235px; }
 /* ==========================================================================
    Actuaciones (Botones en Tabla + Modal Resoluciones y Escritos)
    ========================================================================== */
-.actuaciones-cell-wrap {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: 100%;
+.expedientes-table th.th-center {
+  text-align: center;
 }
 
-.actuaciones-cell-wrap .btn-row-edit {
-  margin-left: auto;
+.expedientes-table th.col-row-actions,
+.expedientes-table td.col-row-actions {
+  padding-left: 12px;
+  padding-right: 12px;
+  text-align: center;
+}
+
+.row-actions-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
 }
 
 .actuaciones-stack {

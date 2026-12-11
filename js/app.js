@@ -40,7 +40,7 @@ import {
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261210-9';
+} from './ui.js?v=20261210-10';
 import {
   analyzeImportDuplicates,
   buildWhatsAppUrl,
