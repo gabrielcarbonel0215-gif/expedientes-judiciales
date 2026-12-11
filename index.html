@@ -9,7 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&family=Instrument+Sans:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg?v=20261210-1" />
-  <link rel="stylesheet" href="styles.css?v=20261210-18" />
+  <link rel="stylesheet" href="styles.css?v=20261210-19" />
 </head>
 <body>
   <!-- 1. Pantalla de Inicio: Selector de Personas -->
@@ -33,19 +33,6 @@
     </main>
 
     <footer class="welcome-cloud-bar">
-      <div class="cloud-pill is-synced" id="welcomeSyncStatus" aria-live="polite">
-        <span class="sync-dot" id="welcomeSyncDot"></span>
-        <span class="sync-mini-spinner hidden" id="welcomeSyncSpinner" aria-hidden="true"></span>
-        <span id="welcomeSyncText">En línea</span>
-      </div>
-      <button type="button" class="cloud-pill cloud-pill-action" id="btnDownloadBackup" title="Descargar copia de seguridad completa en JSON">
-        <span class="material-symbols-outlined" aria-hidden="true">cloud_download</span>
-        <span>Descargar respaldo completo</span>
-      </button>
-      <button type="button" class="cloud-pill cloud-pill-action" id="btnOpenRestoreBackup" title="Restaurar desde un archivo de respaldo">
-        <span class="material-symbols-outlined" aria-hidden="true">restore</span>
-        <span>Restaurar respaldo</span>
-      </button>
       <button type="button" class="cloud-pill cloud-pill-action cloud-pill-admin" id="btnOpenAdminWelcome" title="Panel de Administrador" aria-label="Panel de Administrador">
         <span class="material-symbols-outlined" aria-hidden="true">settings</span>
         <span>Admin</span>
@@ -1176,6 +1163,26 @@
             <span class="ios-slider"></span>
           </span>
         </label>
+      </div>
+
+      <div class="settings-card admin-backup-card">
+        <div class="admin-backup-header">
+          <div class="cloud-pill is-synced" id="welcomeSyncStatus" aria-live="polite">
+            <span class="sync-dot" id="welcomeSyncDot"></span>
+            <span class="sync-mini-spinner hidden" id="welcomeSyncSpinner" aria-hidden="true"></span>
+            <span id="welcomeSyncText">En línea</span>
+          </div>
+        </div>
+        <div class="admin-backup-actions">
+          <button type="button" class="cloud-pill cloud-pill-action" id="btnDownloadBackup" title="Descargar copia de seguridad completa en JSON">
+            <span class="material-symbols-outlined" aria-hidden="true">cloud_download</span>
+            <span>Descargar respaldo completo</span>
+          </button>
+          <button type="button" class="cloud-pill cloud-pill-action" id="btnOpenRestoreBackup" title="Restaurar desde un archivo de respaldo">
+            <span class="material-symbols-outlined" aria-hidden="true">restore</span>
+            <span>Restaurar respaldo</span>
+          </button>
+        </div>
       </div>
 
       <div class="mini-modal-footer">
