@@ -1684,29 +1684,44 @@ async function handleTogglePendiente(id) {
   }
 }
 
-async function copyTextToClipboard(text, label = '', el = null) {
+function copyTextToClipboard(text, label = '', el = null) {
   const value = String(text || '').trim();
   if (!value) return;
-  try {
-    await navigator.clipboard.writeText(value);
-  } catch {
-    const ta = document.createElement('textarea');
-    ta.value = value;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    try {
-      document.execCommand('copy');
-    } finally {
-      document.body.removeChild(ta);
-    }
-  }
+
   if (el) {
     el.classList.add('is-copied');
-    setTimeout(() => el.classList.remove('is-copied'), 700);
+    setTimeout(() => el.classList.remove('is-copied'), 320);
   }
-  showToast(label ? `${label} copiado: ${value}` : `Copiado: ${value}`);
+  showToast(label ? `${label} copiado: ${value}` : `Copiado: ${value}`, { duration: 1800 });
+
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(value).catch(() => {
+      const ta = document.createElement('textarea');
+      ta.value = value;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } finally {
+        document.body.removeChild(ta);
+      }
+    });
+    return;
+  }
+
+  const ta = document.createElement('textarea');
+  ta.value = value;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand('copy');
+  } finally {
+    document.body.removeChild(ta);
+  }
 }
 
 async function copyPhoneToClipboard(phone) {
