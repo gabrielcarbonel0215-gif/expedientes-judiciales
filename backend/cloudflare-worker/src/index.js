@@ -16,6 +16,18 @@ const ALLOWED_STATIC_ORIGINS = new Set([
 
 const LOCALHOST_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
 
+const AI_DEFAULT_MODEL = 'gemini-4-hydrogen';
+const AI_LITE_MODEL = 'gemini-3.5-flash-lite';
+const AI_MAX_MESSAGES = 10;
+const AI_MAX_CONTEXT_CHARS = 20000;
+const AI_SYSTEM_INSTRUCTION = [
+  'Eres un asistente jurídico de apoyo especializado en expedientes judiciales del Perú.',
+  'Responde siempre en español claro, profesional y conciso.',
+  'Cita siempre el número exacto de expediente cuando te refieras a un caso.',
+  'Basa tus respuestas únicamente en los datos proporcionados en el contexto; nunca inventes hechos, fechas, resoluciones ni estados procesales ausentes.',
+  'Recuerda brevemente cuando corresponda que el abogado responsable debe validar plazos, datos y borradores de escritos antes de presentarlos.'
+].join(' ');
+
 const SELECT_COLUMNS = `
   id,
   encargado,
@@ -698,6 +710,141 @@ async function handleSyncExpedientes(request, env, ctx, origin) {
   );
 }
 
+async function callGeminiModel({ apiKey, model, systemPrompt, contents, timeoutMs = 25000 }) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents
+        }),
+        signal: controller.signal
+      }
+    );
+    const data = await res.json().catch(() => null);
+    return { res, data, timedOut: false, networkError: null };
+  } catch (err) {
+    const isAbort = err instanceof Error && err.name === 'AbortError';
+    return {
+      res: null,
+      data: null,
+      timedOut: isAbort,
+      networkError: err instanceof Error ? err.message : 'Error de red al conectar con Gemini.'
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function handleAiChat(request, env, origin) {
+  const apiKey = String(env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    return jsonResponse({ ok: false, error: 'GEMINI_API_KEY no está configurada en el Worker.' }, 503, origin);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ ok: false, error: 'JSON inválido en la solicitud de IA.' }, 400, origin);
+  }
+
+  const rawMessages = Array.isArray(body?.messages) ? body.messages : [];
+  const contents = rawMessages
+    .slice(-AI_MAX_MESSAGES)
+    .map((m) => ({
+      role: m?.role === 'model' ? 'model' : 'user',
+      parts: [{ text: String(m?.text || '').trim().slice(0, 4000) }]
+    }))
+    .filter((m) => m.parts[0].text.length > 0);
+
+  if (!contents.length) {
+    return jsonResponse({ ok: false, error: 'Se requiere al menos un mensaje para consultar a la IA.' }, 400, origin);
+  }
+
+  const rawContext = typeof body?.context === 'string' ? body.context.trim() : '';
+  const clippedContext = rawContext.slice(0, AI_MAX_CONTEXT_CHARS);
+  const fullSystemPrompt = clippedContext
+    ? `${AI_SYSTEM_INSTRUCTION}\n\nCONTEXTO ACTUAL DE EXPEDIENTES:\n${clippedContext}`
+    : AI_SYSTEM_INSTRUCTION;
+
+  let usedModel = body?.mode === 'lite' ? AI_LITE_MODEL : AI_DEFAULT_MODEL;
+  let attempt = await callGeminiModel({
+    apiKey,
+    model: usedModel,
+    systemPrompt: fullSystemPrompt,
+    contents
+  });
+
+  const shouldFallback =
+    usedModel === AI_DEFAULT_MODEL &&
+    (attempt.timedOut ||
+      attempt.networkError ||
+      (attempt.res && (attempt.res.status >= 500 || attempt.res.status === 524)));
+
+  if (shouldFallback) {
+    usedModel = AI_LITE_MODEL;
+    attempt = await callGeminiModel({
+      apiKey,
+      model: usedModel,
+      systemPrompt: fullSystemPrompt,
+      contents
+    });
+  }
+
+  if (attempt.timedOut || attempt.networkError || !attempt.res) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: attempt.timedOut
+          ? 'La consulta a Gemini tardó demasiado en responder. Intenta nuevamente.'
+          : attempt.networkError || 'Error de red al conectar con Gemini.'
+      },
+      502,
+      origin
+    );
+  }
+
+  const geminiRes = attempt.res;
+  const geminiData = attempt.data;
+
+  if (!geminiRes.ok) {
+    const detail = geminiData?.error?.message || `Error HTTP ${geminiRes.status} de Gemini`;
+    if (geminiRes.status === 400) {
+      return jsonResponse({ ok: false, error: detail }, 400, origin);
+    }
+    if (geminiRes.status === 401 || geminiRes.status === 403) {
+      return jsonResponse({ ok: false, error: 'Clave o permisos de Gemini rechazados.' }, 403, origin);
+    }
+    if (geminiRes.status === 429) {
+      return jsonResponse(
+        { ok: false, error: 'Límite de cuota de Gemini alcanzado. Intenta nuevamente en unos segundos.' },
+        429,
+        origin
+      );
+    }
+    return jsonResponse({ ok: false, error: `Servicio de Gemini temporalmente no disponible (${geminiRes.status}).` }, 502, origin);
+  }
+
+  const parts = geminiData?.candidates?.[0]?.content?.parts || [];
+  const reply = parts
+    .filter((p) => !p?.thought && typeof p?.text === 'string')
+    .map((p) => p.text)
+    .join('')
+    .trim();
+
+  if (!reply) {
+    return jsonResponse({ ok: false, error: 'La respuesta de Gemini llegó vacía.' }, 502, origin);
+  }
+
+  return jsonResponse({ ok: true, reply, model: usedModel }, 200, origin);
+}
+
 export default {
   async fetch(request, env, ctx) {
     const origin = request.headers.get('Origin');
@@ -758,6 +905,10 @@ export default {
 
       if (request.method === 'POST' && pathname === '/api/grupos') {
         return await handleUpsertGrupos(request, env, origin);
+      }
+
+      if (request.method === 'POST' && pathname === '/api/ai/chat') {
+        return await handleAiChat(request, env, origin);
       }
 
       return jsonResponse({ ok: false, error: 'Ruta no encontrada' }, 404, origin);

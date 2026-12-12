@@ -25,8 +25,9 @@ import {
   updateExpediente,
   updatePersonaAvatar,
   updatePersonaProfile,
-  uploadActuacionFile
-} from './api.js?v=20261210-5';
+  uploadActuacionFile,
+  sendAiChat
+} from './api.js?v=20261211-3';
 import {
   AVATAR_ICONS,
   AVATAR_PASTEL_SWATCHES,
@@ -40,7 +41,7 @@ import {
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261211-2';
+} from './ui.js?v=20261211-3';
 import {
   analyzeImportDuplicates,
   buildWhatsAppUrl,
@@ -56,7 +57,7 @@ import {
   normalizeExpedienteKey,
   parseWorkbookSheets,
   readExcelWorkbook
-} from './utils.js?v=20261207-5';
+} from './utils.js?v=20261211-3';
 
 // PIN de seguridad para eliminar perfiles de encargado desde la pantalla inicial
 const DELETE_PROFILE_PIN = '1234';
@@ -529,6 +530,366 @@ function getFilteredExpedientes() {
   return filtered;
 }
 
+// ==========================================================================
+// Asistente Jurídico IA Flotante (solo en sesión de perfil activo)
+// ==========================================================================
+
+const AI_QUICK_PROMPTS = [
+  '¿Qué expedientes tengo pendientes y cuál priorizo?',
+  'Resume mi cartera por especialidad',
+  'Detecta expedientes incompletos o sin revisar',
+  'Redacta un borrador de impulso procesal'
+];
+
+const aiFab = document.getElementById('aiFab');
+const aiPanel = document.getElementById('aiPanel');
+const btnAiClose = document.getElementById('btnAiClose');
+const btnAiClear = document.getElementById('btnAiClear');
+const aiContextSelect = document.getElementById('aiContextSelect');
+const aiMessages = document.getElementById('aiMessages');
+const aiChatForm = document.getElementById('aiChatForm');
+const aiInput = document.getElementById('aiInput');
+const btnAiSend = document.getElementById('btnAiSend');
+
+const aiState = {
+  open: false,
+  loading: false,
+  focusedExpedienteId: '',
+  messages: []
+};
+
+function getAiStorageKey(personaId) {
+  return `expedientes_ai_chat_v1_${String(personaId || '').trim().toLowerCase()}`;
+}
+
+function loadAiHistory(personaId) {
+  aiState.messages = [];
+  aiState.focusedExpedienteId = '';
+  if (!personaId) return;
+  try {
+    const raw = sessionStorage.getItem(getAiStorageKey(personaId));
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      aiState.messages = parsed.slice(-20);
+    }
+  } catch {
+    aiState.messages = [];
+  }
+}
+
+function saveAiHistory(personaId) {
+  if (!personaId) return;
+  try {
+    sessionStorage.setItem(
+      getAiStorageKey(personaId),
+      JSON.stringify(aiState.messages.slice(-20))
+    );
+  } catch {
+    // Ignorar límite de sessionStorage
+  }
+}
+
+function stripActuacionesMarker(text) {
+  return String(text || '').replace(/<!--ACTUACIONES:[\s\S]*?-->/g, '').trim();
+}
+
+function getActiveProfileExpedientes() {
+  if (!state.activePersonaId) return [];
+  return getPersonaExpedientes().filter((item) => !item.archivado && !item.deleted);
+}
+
+function refreshAiContextOptions() {
+  if (!aiContextSelect) return;
+  const activeItems = getActiveProfileExpedientes();
+  const prevId = aiState.focusedExpedienteId;
+  const stillValid = prevId && activeItems.some((item) => item.id === prevId);
+  aiState.focusedExpedienteId = stillValid ? prevId : '';
+
+  const optionsHtml = [
+    '<option value="">Contexto: Todos mis expedientes</option>',
+    ...activeItems.map((item) => {
+      const label = item.expediente || 'Sin número';
+      const detail = item.demandante || item.materia || item.especialidad || '';
+      const shortDetail = detail.length > 32 ? `${detail.slice(0, 32)}…` : detail;
+      return `<option value="${escapeHtml(item.id)}">${escapeHtml(
+        shortDetail ? `${label} — ${shortDetail}` : label
+      )}</option>`;
+    })
+  ].join('');
+
+  aiContextSelect.innerHTML = optionsHtml;
+  aiContextSelect.value = aiState.focusedExpedienteId;
+}
+
+function serializeExpedienteSummary(item) {
+  const resList = getEffectiveResoluciones(item);
+  const escList = Array.isArray(item.escritos) ? item.escritos : [];
+  return {
+    expediente: item.expediente || '',
+    especialidad: item.especialidad || '',
+    materia: item.materia || '',
+    demandante: item.demandante || '',
+    demandado: item.demandado || '',
+    juzgado_sala: item.juzgado_sala || '',
+    especialista_legal: item.especialista_legal || '',
+    ultima_resolucion: item.ultima_resolucion || '',
+    fecha_ultima: item.fecha_ultima || '',
+    revisado: Boolean(item.revisado),
+    pendiente: Boolean(item.pendiente),
+    grupo: item.grupo || '',
+    notas: stripActuacionesMarker(item.notas),
+    resoluciones_count: resList.length,
+    ultimas_resoluciones: resList.slice(0, 3).map((r) => `${r.titulo}${r.fecha ? ` (${r.fecha})` : ''}`),
+    escritos_count: escList.length,
+    ultimos_escritos: escList.slice(0, 3).map((w) => `${w.titulo}${w.fecha ? ` (${w.fecha})` : ''}`)
+  };
+}
+
+function buildAiContextPayload() {
+  const activeItems = getActiveProfileExpedientes();
+  const focusedId = aiState.focusedExpedienteId;
+
+  let text = '';
+  if (focusedId) {
+    const target = activeItems.find((item) => item.id === focusedId);
+    if (target) {
+      const fullPayload = {
+        ...serializeExpedienteSummary(target),
+        telefono_demandante: target.telefono_demandante || '',
+        patrocinado: target.patrocinado || '',
+        fecha_revision: target.fecha_revision || '',
+        resoluciones_detalle: getEffectiveResoluciones(target),
+        escritos_detalle: Array.isArray(target.escritos) ? target.escritos : []
+      };
+      text = JSON.stringify(fullPayload);
+    }
+  } else {
+    const compactList = activeItems.map((item) => serializeExpedienteSummary(item));
+    text = JSON.stringify(compactList);
+  }
+
+  return text.slice(0, 20000);
+}
+
+function formatAiMessageHtml(rawText) {
+  const escaped = escapeHtml(String(rawText || ''));
+  const lines = escaped.split(/\r?\n/);
+  const blocks = [];
+  let listItems = [];
+
+  const flushList = () => {
+    if (listItems.length) {
+      blocks.push(`<ul>${listItems.join('')}</ul>`);
+      listItems = [];
+    }
+  };
+
+  for (const line of lines) {
+    const withBold = line.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    const bulletMatch = withBold.match(/^\s*[-*•]\s+(.*)$/);
+    if (bulletMatch) {
+      listItems.push(`<li>${bulletMatch[1]}</li>`);
+    } else {
+      flushList();
+      if (withBold.trim()) {
+        blocks.push(`<p>${withBold}</p>`);
+      }
+    }
+  }
+  flushList();
+
+  return blocks.join('') || `<p>${escaped}</p>`;
+}
+
+function syncAiSendDisabled() {
+  if (!btnAiSend || !aiInput) return;
+  const hasText = Boolean(aiInput.value.trim());
+  btnAiSend.disabled = aiState.loading || !hasText;
+}
+
+function renderAiMessages() {
+  if (!aiMessages) return;
+
+  if (!aiState.messages.length && !aiState.loading) {
+    aiMessages.innerHTML = `
+      <div class="ai-empty-state">
+        <p class="ai-empty-copy">Consulta sobre tus expedientes activos, prioriza pendientes o redacta borradores jurídicos.</p>
+        <div class="ai-quick-list">
+          ${AI_QUICK_PROMPTS.map(
+            (prompt) =>
+              `<button type="button" class="ai-quick-btn" data-ai-quick="${escapeHtml(prompt)}">${escapeHtml(prompt)}</button>`
+          ).join('')}
+        </div>
+      </div>
+    `;
+    syncAiSendDisabled();
+    return;
+  }
+
+  const msgsHtml = aiState.messages
+    .map((msg, idx) => {
+      if (msg.role === 'user') {
+        return `
+          <div class="ai-msg ai-msg-user">
+            <div class="ai-msg-bubble">${escapeHtml(msg.text)}</div>
+          </div>
+        `;
+      }
+      if (msg.role === 'error') {
+        return `
+          <div class="ai-msg ai-msg-error">
+            <div class="ai-msg-bubble">${escapeHtml(msg.text)}</div>
+          </div>
+        `;
+      }
+
+      const targetExpId = aiState.focusedExpedienteId || msg.focusedExpedienteId || '';
+      const targetExists =
+        targetExpId && getActiveProfileExpedientes().some((item) => item.id === targetExpId);
+      const canSaveEscrito = state.editorMode && targetExists;
+
+      return `
+        <div class="ai-msg ai-msg-model">
+          <div class="ai-msg-bubble">${formatAiMessageHtml(msg.text)}</div>
+          <div class="ai-msg-actions">
+            <button type="button" class="ai-action-btn" data-ai-copy="${idx}">
+              <span class="material-symbols-outlined" aria-hidden="true">content_copy</span>
+              <span>Copiar</span>
+            </button>
+            ${
+              canSaveEscrito
+                ? `<button type="button" class="ai-action-btn" data-ai-save-escrito="${idx}" data-ai-exp-id="${escapeHtml(targetExpId)}">
+                     <span class="material-symbols-outlined" aria-hidden="true">post_add</span>
+                     <span>Guardar en Escritos</span>
+                   </button>`
+                : ''
+            }
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  const typingHtml = aiState.loading
+    ? `<div class="ai-typing"><span>Analizando</span><span class="ai-typing-dots"><span></span><span></span><span></span></span></div>`
+    : '';
+
+  aiMessages.innerHTML = msgsHtml + typingHtml;
+  aiMessages.scrollTop = aiMessages.scrollHeight;
+  syncAiSendDisabled();
+}
+
+function openAiPanel() {
+  if (!aiPanel || !state.activePersonaId) return;
+  aiState.open = true;
+  refreshAiContextOptions();
+  renderAiMessages();
+  aiPanel.classList.remove('hidden');
+  if (aiFab) aiFab.setAttribute('aria-expanded', 'true');
+  setTimeout(() => {
+    if (aiInput) aiInput.focus();
+  }, 20);
+}
+
+function closeAiPanel() {
+  if (!aiPanel) return;
+  aiState.open = false;
+  aiPanel.classList.add('hidden');
+  if (aiFab) aiFab.setAttribute('aria-expanded', 'false');
+}
+
+function detectAiPromptMode(text) {
+  return /\b(whatsapp|mensaje corto|mensaje breve|extrae.*sinoe|sinoe)\b/i.test(text)
+    ? 'lite'
+    : 'default';
+}
+
+async function submitAiPrompt(rawText) {
+  const promptText = String(rawText || '').trim();
+  if (!promptText || aiState.loading || !state.activePersonaId) return;
+
+  const focusedId = aiState.focusedExpedienteId;
+  aiState.messages.push({ role: 'user', text: promptText });
+  saveAiHistory(state.activePersonaId);
+
+  if (aiInput) {
+    aiInput.value = '';
+    aiInput.style.height = 'auto';
+  }
+
+  aiState.loading = true;
+  renderAiMessages();
+
+  const conversationForApi = aiState.messages
+    .filter((m) => m.role === 'user' || m.role === 'model')
+    .slice(-10)
+    .map((m) => ({ role: m.role, text: m.text }));
+
+  try {
+    const context = buildAiContextPayload();
+    const mode = detectAiPromptMode(promptText);
+    const res = await sendAiChat({ messages: conversationForApi, context, mode });
+    aiState.messages.push({
+      role: 'model',
+      text: res.reply,
+      focusedExpedienteId: focusedId
+    });
+    saveAiHistory(state.activePersonaId);
+  } catch (err) {
+    aiState.messages.push({
+      role: 'error',
+      text: err instanceof Error ? err.message : 'No se pudo obtener respuesta de la IA.'
+    });
+    saveAiHistory(state.activePersonaId);
+  } finally {
+    aiState.loading = false;
+    renderAiMessages();
+  }
+}
+
+async function saveAiDraftToEscritos(msgIndex, expedienteId) {
+  if (!state.editorMode) {
+    showToast('Activa el Modo Editor para guardar en Escritos.', 'error');
+    return;
+  }
+  const msg = aiState.messages[msgIndex];
+  if (!msg || msg.role !== 'model') return;
+
+  const idx = state.expedientes.findIndex((item) => item.id === expedienteId && !item.deleted);
+  if (idx === -1) {
+    showToast('No se encontró el expediente seleccionado.', 'error');
+    return;
+  }
+
+  const target = state.expedientes[idx];
+  const today = getTodayFormatted();
+  const currentEscritos = Array.isArray(target.escritos) ? [...target.escritos] : [];
+  currentEscritos.unshift({
+    id: generateId(),
+    titulo: `Borrador IA — ${today}`,
+    fecha: today,
+    sumilla: msg.text
+  });
+
+  const updated = {
+    ...target,
+    escritos: currentEscritos
+  };
+
+  state.expedientes[idx] = updated;
+  refreshWorkspace();
+
+  try {
+    const res = await updateExpediente(updated.id, updated);
+    state.expedientes = getCachedExpedientes();
+    refreshWorkspace();
+    applySyncFeedback(res, 'Borrador guardado en Escritos');
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : 'No se pudo guardar el borrador.', 'error');
+  }
+}
+
 function refreshWorkspace() {
   if (!state.activePersonaId) return;
   const persona = state.personas.find((p) => p.id === state.activePersonaId);
@@ -583,6 +944,10 @@ function refreshWorkspace() {
   }
   if (actuacionesModal && !actuacionesModal.classList.contains('hidden')) {
     renderActuacionesModal();
+  }
+  refreshAiContextOptions();
+  if (aiState.open) {
+    renderAiMessages();
   }
 }
 
@@ -960,6 +1325,8 @@ function enterWorkspace(personaId, { skipHistory = false } = {}) {
   applyAvatarToElement(activePersonaAvatar, persona);
   activePersonaName.textContent = persona.nombre;
   setWelcomeEditMode(false);
+  loadAiHistory(persona.id);
+  closeAiPanel();
 
   welcomeScreen.classList.add('hidden');
   appShell.classList.remove('hidden');
@@ -977,6 +1344,7 @@ function enterWorkspace(personaId, { skipHistory = false } = {}) {
 function returnToWelcome({ skipHistory = false } = {}) {
   closeAllModalsSilently();
   closeSidebarMobile();
+  closeAiPanel();
 
   if (!skipHistory && window.history.state?.view === 'workspace' && window.history.state?.fromWelcome) {
     window.history.back();
@@ -3072,6 +3440,10 @@ function bindEvents() {
   // Escape key
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (aiPanel && !aiPanel.classList.contains('hidden')) {
+        closeAiPanel();
+        return;
+      }
       if (isPersonaDropdownOpen()) {
         closePersonaDropdown();
         return;
@@ -3098,6 +3470,102 @@ function bindEvents() {
       if (adminPanelModal && !adminPanelModal.classList.contains('hidden')) closeAdminPanelModal();
     }
   });
+
+  // Asistente IA Flotante
+  if (aiFab) {
+    aiFab.addEventListener('click', () => {
+      if (aiState.open) {
+        closeAiPanel();
+      } else {
+        openAiPanel();
+      }
+    });
+  }
+
+  if (btnAiClose) {
+    btnAiClose.addEventListener('click', () => closeAiPanel());
+  }
+
+  if (btnAiClear) {
+    btnAiClear.addEventListener('click', () => {
+      if (!state.activePersonaId || aiState.loading) return;
+      aiState.messages = [];
+      saveAiHistory(state.activePersonaId);
+      renderAiMessages();
+    });
+  }
+
+  if (aiContextSelect) {
+    aiContextSelect.addEventListener('change', (e) => {
+      aiState.focusedExpedienteId = String(e.target.value || '');
+      if (aiState.open) {
+        renderAiMessages();
+      }
+    });
+  }
+
+  if (aiInput) {
+    aiInput.addEventListener('input', () => {
+      aiInput.style.height = 'auto';
+      aiInput.style.height = `${Math.min(aiInput.scrollHeight, 104)}px`;
+      syncAiSendDisabled();
+    });
+
+    aiInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        if (!aiState.loading && aiInput.value.trim()) {
+          submitAiPrompt(aiInput.value);
+        }
+      }
+    });
+  }
+
+  if (aiChatForm) {
+    aiChatForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!aiState.loading && aiInput && aiInput.value.trim()) {
+        submitAiPrompt(aiInput.value);
+      }
+    });
+  }
+
+  if (aiMessages) {
+    aiMessages.addEventListener('click', async (e) => {
+      const quickBtn = e.target.closest('[data-ai-quick]');
+      if (quickBtn) {
+        submitAiPrompt(quickBtn.dataset.aiQuick);
+        return;
+      }
+
+      const copyBtn = e.target.closest('[data-ai-copy]');
+      if (copyBtn) {
+        const msg = aiState.messages[Number(copyBtn.dataset.aiCopy)];
+        if (msg?.text) {
+          try {
+            await navigator.clipboard.writeText(msg.text);
+            showToast('Respuesta copiada');
+          } catch {
+            showToast('No se pudo copiar al portapapeles.', 'error');
+          }
+        }
+        return;
+      }
+
+      const saveBtn = e.target.closest('[data-ai-save-escrito]');
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        try {
+          await saveAiDraftToEscritos(
+            Number(saveBtn.dataset.aiSaveEscrito),
+            saveBtn.dataset.aiExpId
+          );
+        } finally {
+          saveBtn.disabled = false;
+        }
+      }
+    });
+  }
 
   // Browser Back / Forward navigation (popstate)
   window.addEventListener('popstate', (e) => {

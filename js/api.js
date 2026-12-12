@@ -1,4 +1,4 @@
-import { detectEspecialidad, generateId, normalizeExpedienteKey } from './utils.js?v=20261207-4';
+import { detectEspecialidad, generateId, normalizeExpedienteKey } from './utils.js?v=20261211-3';
 
 export const DEFAULT_WORKER_URL = 'https://expedientes-judiciales-api.savialex.workers.dev';
 
@@ -1579,6 +1579,13 @@ export async function trashActuacionFile(fileId) {
   } catch {
     // Eliminación en Drive es best-effort para no bloquear la UI
   }
+}
+
+export async function sendAiChat({ messages, context = '', mode = 'default' }) {
+  return await workerFetch('/api/ai/chat', {
+    method: 'POST',
+    body: { messages, context, mode }
+  });
 }
 
 initInitialSyncState();

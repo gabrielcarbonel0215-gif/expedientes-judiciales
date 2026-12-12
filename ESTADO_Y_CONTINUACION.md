@@ -1,9 +1,9 @@
 # Estado del Proyecto y Guía para Continuar
 
-> **Última actualización:** 10 de diciembre de 2026  
+> **Última actualización:** 11 de diciembre de 2026  
 > **Rama sincronizada:** `main` (`gabrielcarbonel0215-gif/expedientes-judiciales`)  
 > **Web publicada:** https://gabrielcarbonel0215-gif.github.io/expedientes-judiciales/  
-> **Versión de caché actual:** `v=20261210-5`
+> **Versión de caché actual:** `v=20261211-3`
 
 ---
 
@@ -51,6 +51,9 @@ La integración completa con **Google Drive + Visor Integrado** ya está **publi
 - **Backend principal (datos):** Cloudflare Worker + D1 en `https://expedientes-judiciales-api.savialex.workers.dev` (código en `backend/cloudflare-worker/`).
 - **Persistencia de Resoluciones, Escritos y adjuntos en D1:** Se serializan dentro del campo `notas` usando el marcador `<!--ACTUACIONES:{...}-->` (`encodeNotasForWorker` / `extractActuacionesFromRaw` en `js/api.js`), por lo que sincronizan con Cloudflare D1 sin necesidad de modificar el esquema SQL ni redesplegar el Worker.
 - **Backend de archivos (Google Drive):** `backend/google-drive/Code.gs`. Recibe peticiones `POST` con `Content-Type: text/plain;charset=utf-8` (para evitar preflight CORS en Apps Script) con acciones `ping`, `upload` y `trash`, validadas con `DRIVE_CONFIG.API_SECRET` (`EXPEDIENTES_DRIVE_2026` por defecto).
+- **Asistente IA Flotante (Gemini):**
+  - **Worker (`POST /api/ai/chat`):** usa `env.GEMINI_API_KEY` (secreto en Cloudflare, nunca en frontend ni en Git). Usa por defecto `gemini-4-hydrogen` (`thinkingConfig.thinkingLevel = "LOW"`) y modo ligero `gemini-3.5-flash-lite` para mensajes cortos de WhatsApp o extracción SINOE, limitando a los últimos 10 mensajes y contexto de hasta 20,000 caracteres.
+  - **Frontend (`#aiFab` / `#aiPanel`):** burbuja flotante visible solo dentro de un perfil activo (`#/perfil/...`), con selector de contexto (`Todos mis expedientes` o uno específico), 4 accesos rápidos, historial en `sessionStorage` por perfil, botón **Copiar** y **Guardar en Escritos** (solo en Modo Editor con expediente enfocado).
 
 ---
 
