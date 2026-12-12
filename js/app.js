@@ -2646,8 +2646,8 @@ function bindEvents() {
     }
   });
 
-  document.getElementById('btnBrandBack').addEventListener('click', () => returnToWelcome());
-  document.getElementById('btnBrandTitleBack').addEventListener('click', () => returnToWelcome());
+  document.getElementById('btnBrandBack').addEventListener('click', () => returnToWelcome({ skipHistory: true }));
+  document.getElementById('btnBrandTitleBack').addEventListener('click', () => returnToWelcome({ skipHistory: true }));
 
   btnModeRead.addEventListener('click', () => {
     if (!state.editorMode) return;

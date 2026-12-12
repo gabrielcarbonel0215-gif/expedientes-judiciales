@@ -635,8 +635,8 @@ button {
 .brand-title-btn {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  padding: 0;
+  gap: 8px;
+  padding: 0 4px;
   text-align: left;
 }
 
