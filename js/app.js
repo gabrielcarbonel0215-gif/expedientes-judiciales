@@ -27,7 +27,7 @@ import {
   updatePersonaProfile,
   uploadActuacionFile,
   sendAiChat
-} from './api.js?v=20261211-4';
+} from './api.js?v=20261211-6';
 import {
   AVATAR_ICONS,
   AVATAR_PASTEL_SWATCHES,
@@ -41,7 +41,7 @@ import {
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261211-5';
+} from './ui.js?v=20261211-6';
 import {
   analyzeImportDuplicates,
   buildWhatsAppUrl,
@@ -57,7 +57,7 @@ import {
   normalizeExpedienteKey,
   parseWorkbookSheets,
   readExcelWorkbook
-} from './utils.js?v=20261211-4';
+} from './utils.js?v=20261211-6';
 
 // PIN de seguridad para eliminar perfiles de encargado desde la pantalla inicial
 const DELETE_PROFILE_PIN = '1234';
@@ -542,6 +542,8 @@ const AI_QUICK_PROMPTS = [
 ];
 
 const aiFab = document.getElementById('aiFab');
+const aiFabIconOpen = document.getElementById('aiFabIconOpen');
+const aiFabIconClose = document.getElementById('aiFabIconClose');
 const aiPanel = document.getElementById('aiPanel');
 const btnAiClose = document.getElementById('btnAiClose');
 const btnAiClear = document.getElementById('btnAiClear');
@@ -791,7 +793,25 @@ function renderAiMessages() {
   if (!aiState.messages.length && !aiState.loading) {
     aiMessages.innerHTML = `
       <div class="ai-empty-state">
-        <p class="ai-empty-copy">Consulta sobre tus expedientes activos, prioriza pendientes o redacta borradores jurídicos.</p>
+        <div class="ai-hero-greeting">
+          <svg width="36" height="36" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="gemini-grad-hero" x1="2" y1="2" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#EA4335"></stop>
+                <stop offset="32%" stop-color="#FBBC04"></stop>
+                <stop offset="65%" stop-color="#34A853"></stop>
+                <stop offset="100%" stop-color="#4285F4"></stop>
+              </linearGradient>
+              <radialGradient id="gemini-blue-hero" cx="80%" cy="25%" r="65%">
+                <stop offset="0%" stop-color="#4285F4"></stop>
+                <stop offset="100%" stop-color="#4285F4" stop-opacity="0"></stop>
+              </radialGradient>
+            </defs>
+            <path d="M14 0C14 7.732 7.732 14 0 14C7.732 14 14 20.268 14 28C14 20.268 20.268 14 28 14C20.268 14 14 7.732 14 0Z" fill="url(#gemini-grad-hero)"></path>
+            <path d="M14 0C14 7.732 7.732 14 0 14C7.732 14 14 20.268 14 28C14 20.268 20.268 14 28 14C20.268 14 14 7.732 14 0Z" fill="url(#gemini-blue-hero)"></path>
+          </svg>
+          <h3>¿En qué te ayudo hoy?</h3>
+        </div>
         <div class="ai-quick-list">
           ${AI_QUICK_PROMPTS.map(
             (prompt) =>
@@ -864,6 +884,8 @@ function openAiPanel() {
   renderAiMessages();
   aiPanel.classList.remove('hidden');
   if (aiFab) aiFab.setAttribute('aria-expanded', 'true');
+  if (aiFabIconOpen) aiFabIconOpen.classList.add('hidden');
+  if (aiFabIconClose) aiFabIconClose.classList.remove('hidden');
   setTimeout(() => {
     if (aiInput) aiInput.focus();
   }, 20);
@@ -874,6 +896,8 @@ function closeAiPanel() {
   aiState.open = false;
   aiPanel.classList.add('hidden');
   if (aiFab) aiFab.setAttribute('aria-expanded', 'false');
+  if (aiFabIconOpen) aiFabIconOpen.classList.remove('hidden');
+  if (aiFabIconClose) aiFabIconClose.classList.add('hidden');
 }
 
 function detectAiPromptMode(text) {
