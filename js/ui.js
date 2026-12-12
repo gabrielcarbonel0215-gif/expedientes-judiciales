@@ -232,6 +232,47 @@ const SIDEBAR_ICONS = {
   Archivados: '<svg class="sidebar-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>'
 };
 
+const SIDEBAR_PASTEL_THEMES = {
+  Todas: { color: '#2563EB', iconBg: '#DBEAFE', activeBg: '#EFF6FF', pillBg: '#DBEAFE' },
+  Laboral: { color: '#0284C7', iconBg: '#E0F2FE', activeBg: '#F0F9FF', pillBg: '#BAE6FD' },
+  Civil: { color: '#16A34A', iconBg: '#DCFCE7', activeBg: '#F0FDF4', pillBg: '#BBF7D0' },
+  Familia: { color: '#D97706', iconBg: '#FEF3C7', activeBg: '#FFFBEB', pillBg: '#FDE68A' },
+  Penal: { color: '#E11D48', iconBg: '#FFE4E6', activeBg: '#FFF1F2', pillBg: '#FECDD3' },
+  'Contencioso Adm.': { color: '#9333EA', iconBg: '#F3E8FF', activeBg: '#FAF5FF', pillBg: '#E9D5FF' },
+  Constitucional: { color: '#4F46E5', iconBg: '#E0E7FF', activeBg: '#EEF2FF', pillBg: '#C7D2FE' },
+  Otros: { color: '#64748B', iconBg: '#F1F5F9', activeBg: '#F8FAFC', pillBg: '#E2E8F0' },
+  AVITRASA: { color: '#0D9488', iconBg: '#CCFBF1', activeBg: '#F0FDFA', pillBg: '#99F6E4' },
+  'Carpetas Fiscales': { color: '#B45309', iconBg: '#FFEDD5', activeBg: '#FFF7ED', pillBg: '#FED7AA' },
+  Archivados: { color: '#64748B', iconBg: '#E2E8F0', activeBg: '#F1F5F9', pillBg: '#CBD5E1' }
+};
+
+const CUSTOM_SECTION_PASTELS = [
+  { color: '#0D9488', iconBg: '#CCFBF1', activeBg: '#F0FDFA', pillBg: '#99F6E4' },
+  { color: '#7C3AED', iconBg: '#EDE9FE', activeBg: '#F5F3FF', pillBg: '#DDD6FE' },
+  { color: '#DB2777', iconBg: '#FCE7F3', activeBg: '#FDF2F8', pillBg: '#FBCFE8' },
+  { color: '#0891B2', iconBg: '#CFFAFE', activeBg: '#ECFEFF', pillBg: '#A5F3FC' },
+  { color: '#CA8A04', iconBg: '#FEF9C3', activeBg: '#FEFCE8', pillBg: '#FEF08A' }
+];
+
+function getSidebarTheme(name, isCarpeta = false) {
+  const key = String(name || '').trim();
+  if (SIDEBAR_PASTEL_THEMES[key]) return SIDEBAR_PASTEL_THEMES[key];
+  const lower = key.toLowerCase();
+  const matchedKey = Object.keys(SIDEBAR_PASTEL_THEMES).find((k) => k.toLowerCase() === lower);
+  if (matchedKey) return SIDEBAR_PASTEL_THEMES[matchedKey];
+  if (isCarpeta) return SIDEBAR_PASTEL_THEMES['Carpetas Fiscales'];
+
+  let hash = 0;
+  for (let i = 0; i < lower.length; i += 1) {
+    hash = (hash * 31 + lower.charCodeAt(i)) >>> 0;
+  }
+  return CUSTOM_SECTION_PASTELS[hash % CUSTOM_SECTION_PASTELS.length];
+}
+
+function buildSidebarThemeStyle(theme) {
+  return `--item-color:${theme.color};--item-icon-bg:${theme.iconBg};--item-active-bg:${theme.activeBg};--item-pill-bg:${theme.pillBg};`;
+}
+
 function renderSidebarCount(count) {
   return count > 0
     ? `<span class="sidebar-pill">${count}</span>`
@@ -258,10 +299,11 @@ export function renderSidebar(
   });
 
   const isAllActive = !activeGrupo && activeEspecialidad === 'Todas';
+  const allTheme = getSidebarTheme('Todas');
   const allItemHtml = `
-    <button type="button" class="sidebar-item ${isAllActive ? 'active' : ''}" data-especialidad="Todas">
+    <button type="button" class="sidebar-item ${isAllActive ? 'active' : ''}" data-especialidad="Todas" style="${buildSidebarThemeStyle(allTheme)}">
       <span class="sidebar-item-left">
-        ${SIDEBAR_ICONS.Todas}
+        <span class="sidebar-icon-badge">${SIDEBAR_ICONS.Todas}</span>
         <span class="sidebar-label">Todas</span>
       </span>
       ${renderSidebarCount(total)}
@@ -274,10 +316,11 @@ export function renderSidebar(
       const isActive = !activeGrupo && activeEspecialidad === esp.name;
       const mutedClass = count === 0 && !isActive ? ' muted' : '';
       const iconSvg = SIDEBAR_ICONS[esp.name] || SIDEBAR_ICONS.Otros;
+      const theme = getSidebarTheme(esp.name);
       return `
-        <button type="button" class="sidebar-item${isActive ? ' active' : ''}${mutedClass}" data-especialidad="${escapeHtml(esp.name)}" title="${escapeHtml(esp.name)}">
+        <button type="button" class="sidebar-item${isActive ? ' active' : ''}${mutedClass}" data-especialidad="${escapeHtml(esp.name)}" title="${escapeHtml(esp.name)}" style="${buildSidebarThemeStyle(theme)}">
           <span class="sidebar-item-left">
-            ${iconSvg}
+            <span class="sidebar-icon-badge">${iconSvg}</span>
             <span class="sidebar-label">${escapeHtml(esp.name)}</span>
           </span>
           ${renderSidebarCount(count)}
@@ -293,10 +336,11 @@ export function renderSidebar(
       const mutedClass = count === 0 && !isActive ? ' muted' : '';
       const isCarpeta = grupo.toLowerCase().includes('carpeta') || grupo.toLowerCase().includes('fiscal');
       const iconSvg = isCarpeta ? SIDEBAR_ICONS.FolderPlus : SIDEBAR_ICONS.Tag;
+      const theme = getSidebarTheme(grupo, isCarpeta);
       return `
-        <button type="button" class="sidebar-item${isActive ? ' active' : ''}${mutedClass}" data-grupo="${escapeHtml(grupo)}" title="${escapeHtml(grupo)}">
+        <button type="button" class="sidebar-item${isActive ? ' active' : ''}${mutedClass}" data-grupo="${escapeHtml(grupo)}" title="${escapeHtml(grupo)}" style="${buildSidebarThemeStyle(theme)}">
           <span class="sidebar-item-left">
-            ${iconSvg}
+            <span class="sidebar-icon-badge">${iconSvg}</span>
             <span class="sidebar-label">${escapeHtml(grupo)}</span>
           </span>
           ${renderSidebarCount(count)}
@@ -316,11 +360,12 @@ export function renderSidebar(
 
   const isArchActive = !activeGrupo && activeEspecialidad === 'Archivados';
   const archMuted = archivedCount === 0 && !isArchActive ? ' muted' : '';
+  const archTheme = getSidebarTheme('Archivados');
   const archiveHtml = `
     <div class="sidebar-divider" role="separator"></div>
-    <button type="button" class="sidebar-item sidebar-item-archive${isArchActive ? ' active' : ''}${archMuted}" data-especialidad="Archivados">
+    <button type="button" class="sidebar-item sidebar-item-archive${isArchActive ? ' active' : ''}${archMuted}" data-especialidad="Archivados" style="${buildSidebarThemeStyle(archTheme)}">
       <span class="sidebar-item-left">
-        ${SIDEBAR_ICONS.Archivados}
+        <span class="sidebar-icon-badge">${SIDEBAR_ICONS.Archivados}</span>
         <span class="sidebar-label">Archivados</span>
       </span>
       ${renderSidebarCount(archivedCount)}
