@@ -4479,7 +4479,7 @@ body.hide-estado-col .kpi-grid {
   z-index: 960;
   width: 390px;
   height: 560px;
-  max-height: calc(100vh - 110px);
+  max-height: calc(100vh - 152px);
   background: #FFFFFF;
   border: 1px solid #E5E7EB;
   border-radius: 20px;

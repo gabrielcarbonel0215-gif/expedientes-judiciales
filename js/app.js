@@ -27,7 +27,7 @@ import {
   updatePersonaProfile,
   uploadActuacionFile,
   sendAiChat
-} from './api.js?v=20261211-3';
+} from './api.js?v=20261211-4';
 import {
   AVATAR_ICONS,
   AVATAR_PASTEL_SWATCHES,
@@ -41,7 +41,7 @@ import {
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261211-3';
+} from './ui.js?v=20261211-4';
 import {
   analyzeImportDuplicates,
   buildWhatsAppUrl,
@@ -57,7 +57,7 @@ import {
   normalizeExpedienteKey,
   parseWorkbookSheets,
   readExcelWorkbook
-} from './utils.js?v=20261211-3';
+} from './utils.js?v=20261211-4';
 
 // PIN de seguridad para eliminar perfiles de encargado desde la pantalla inicial
 const DELETE_PROFILE_PIN = '1234';
@@ -646,11 +646,43 @@ function serializeExpedienteSummary(item) {
   };
 }
 
+function formatCompactExpedienteLine(item, idx) {
+  const resList = getEffectiveResoluciones(item);
+  const escList = Array.isArray(item.escritos) ? item.escritos : [];
+  const cleanNotas = stripActuacionesMarker(item.notas).replace(/\s+/g, ' ').slice(0, 120);
+  const parts = [`#${idx + 1}`];
+  parts.push(item.expediente || 'Sin número');
+  if (item.especialidad) parts.push(item.especialidad);
+  if (item.materia) parts.push(item.materia);
+  if (item.demandante) parts.push(`DTE:${item.demandante}`);
+  if (item.demandado) parts.push(`DDO:${item.demandado}`);
+  if (item.juzgado_sala) parts.push(`Juz:${item.juzgado_sala}`);
+  if (item.especialista_legal) parts.push(`EspLegal:${item.especialista_legal}`);
+  if (item.ultima_resolucion) {
+    parts.push(`UltRes:${item.ultima_resolucion}${item.fecha_ultima ? ` (${item.fecha_ultima})` : ''}`);
+  } else if (item.fecha_ultima) {
+    parts.push(`FechaUlt:${item.fecha_ultima}`);
+  }
+  parts.push(`Rev:${item.revisado ? 'Sí' : 'No'}`);
+  parts.push(`Pend:${item.pendiente ? 'Sí' : 'No'}`);
+  if (item.grupo) parts.push(`Grp:${item.grupo}`);
+  if (resList.length) {
+    const latestRes = resList[0]?.titulo ? ` (${resList[0].titulo})` : '';
+    parts.push(`Res:${resList.length}${latestRes}`);
+  }
+  if (escList.length) {
+    const latestEsc = escList[0]?.titulo ? ` (${escList[0].titulo})` : '';
+    parts.push(`Esc:${escList.length}${latestEsc}`);
+  }
+  if (cleanNotas) parts.push(`Notas:${cleanNotas}`);
+  return parts.join(' | ');
+}
+
 function buildAiContextPayload() {
+  const MAX_AI_CHARS = 32000;
   const activeItems = getActiveProfileExpedientes();
   const focusedId = aiState.focusedExpedienteId;
 
-  let text = '';
   if (focusedId) {
     const target = activeItems.find((item) => item.id === focusedId);
     if (target) {
@@ -662,14 +694,59 @@ function buildAiContextPayload() {
         resoluciones_detalle: getEffectiveResoluciones(target),
         escritos_detalle: Array.isArray(target.escritos) ? target.escritos : []
       };
-      text = JSON.stringify(fullPayload);
+      return JSON.stringify(fullPayload).slice(0, MAX_AI_CHARS);
     }
-  } else {
-    const compactList = activeItems.map((item) => serializeExpedienteSummary(item));
-    text = JSON.stringify(compactList);
   }
 
-  return text.slice(0, 20000);
+  const espCounts = {};
+  let pendientesCount = 0;
+  let revisadosCount = 0;
+  let incompletosCount = 0;
+
+  activeItems.forEach((item) => {
+    const esp = item.especialidad || 'Otros';
+    espCounts[esp] = (espCounts[esp] || 0) + 1;
+    if (item.pendiente) pendientesCount += 1;
+    if (item.revisado) revisadosCount += 1;
+    if (getCompletenessScore(item) < 100) incompletosCount += 1;
+  });
+
+  const sinRevisarCount = activeItems.length - revisadosCount;
+  const visibleGrupos = getGruposForPersona(state.grupos, state.activePersonaId);
+  const sectionCounts = {};
+  visibleGrupos.forEach((grupo) => {
+    sectionCounts[grupo] = activeItems.filter((item) => matchesGrupoSection(item, grupo)).length;
+  });
+
+  const summaryLines = [
+    `RESUMEN EXACTO (${activeItems.length} expedientes activos):`,
+    `- Por especialidad: ${Object.entries(espCounts).map(([k, v]) => `${k}: ${v}`).join(', ') || 'ninguno'}`,
+    `- Estado: Pendientes: ${pendientesCount}, Revisados: ${revisadosCount}, Sin revisar: ${sinRevisarCount}, Incompletos: ${incompletosCount}`,
+    visibleGrupos.length
+      ? `- Por sección: ${Object.entries(sectionCounts).map(([k, v]) => `${k}: ${v}`).join(', ')}`
+      : null,
+    '',
+    'LISTADO DE EXPEDIENTES:'
+  ].filter((line) => line !== null);
+
+  let result = summaryLines.join('\n');
+  let omitted = 0;
+  const reserveFooter = 110;
+
+  for (let i = 0; i < activeItems.length; i += 1) {
+    const line = formatCompactExpedienteLine(activeItems[i], i);
+    if (result.length + 1 + line.length + reserveFooter > MAX_AI_CHARS) {
+      omitted = activeItems.length - i;
+      break;
+    }
+    result += `\n${line}`;
+  }
+
+  if (omitted > 0) {
+    result += `\n[Nota: se omitieron ${omitted} registros por límite de tamaño; el resumen superior refleja el total exacto.]`;
+  }
+
+  return result;
 }
 
 function formatAiMessageHtml(rawText) {

@@ -1,4 +1,4 @@
-import { detectEspecialidad, generateId, normalizeExpedienteKey } from './utils.js?v=20261211-3';
+import { detectEspecialidad, generateId, normalizeExpedienteKey } from './utils.js?v=20261211-4';
 
 export const DEFAULT_WORKER_URL = 'https://expedientes-judiciales-api.savialex.workers.dev';
 

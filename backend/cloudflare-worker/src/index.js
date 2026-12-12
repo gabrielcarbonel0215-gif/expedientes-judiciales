@@ -19,7 +19,7 @@ const LOCALHOST_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
 const AI_DEFAULT_MODEL = 'gemini-4-hydrogen';
 const AI_LITE_MODEL = 'gemini-3.5-flash-lite';
 const AI_MAX_MESSAGES = 10;
-const AI_MAX_CONTEXT_CHARS = 20000;
+const AI_MAX_CONTEXT_CHARS = 32000;
 const AI_SYSTEM_INSTRUCTION = [
   'Eres un asistente jurídico de apoyo especializado en expedientes judiciales del Perú.',
   'Responde siempre en español claro, profesional y conciso.',
