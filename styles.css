@@ -1020,13 +1020,13 @@ button {
 
 .sidebar-item {
   width: 100%;
-  height: 36px;
+  height: 34px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 0 8px;
-  border-radius: 9px;
+  padding: 0 10px;
+  border-radius: 8px;
   font-size: 13.5px;
   font-weight: 500;
   color: #334155;
@@ -1041,8 +1041,8 @@ button {
 }
 
 .sidebar-item.active {
-  background: var(--item-active-bg, #EFF6FF);
-  color: var(--item-color, #1D4ED8);
+  background: #EFF6FF;
+  color: #1D4ED8;
   font-weight: 600;
 }
 
@@ -1062,38 +1062,24 @@ button {
   min-width: 0;
 }
 
-.sidebar-icon-badge {
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  background: var(--item-icon-bg, #F1F5F9);
-  color: var(--item-color, #64748B);
-  transition: background-color 0.14s ease, color 0.14s ease, opacity 0.14s ease;
-}
-
 .sidebar-nav-icon {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
-  color: currentColor;
+  color: #94A3B8;
   transition: color 0.14s ease;
 }
 
-.sidebar-item.active .sidebar-icon-badge {
-  background: var(--item-color, #2563EB);
-  color: #FFFFFF;
+.sidebar-item:hover .sidebar-nav-icon {
+  color: #64748B;
 }
 
-.sidebar-item.muted .sidebar-icon-badge {
-  opacity: 0.45;
+.sidebar-item.active .sidebar-nav-icon {
+  color: #2563EB;
 }
 
-.sidebar-item.muted:hover .sidebar-icon-badge {
-  opacity: 0.8;
+.sidebar-item.muted .sidebar-nav-icon {
+  color: #CBD5E1;
 }
 
 .sidebar-label {
@@ -1115,8 +1101,8 @@ button {
 }
 
 .sidebar-item.active .sidebar-pill {
-  background: var(--item-pill-bg, #DBEAFE);
-  color: var(--item-color, #1D4ED8);
+  background: #DBEAFE;
+  color: #1D4ED8;
 }
 
 .sidebar-count-zero {
@@ -1129,7 +1115,7 @@ button {
 }
 
 .sidebar-item.active .sidebar-count-zero {
-  color: var(--item-color, #1D4ED8);
+  color: #1D4ED8;
 }
 
 .sidebar-divider {
