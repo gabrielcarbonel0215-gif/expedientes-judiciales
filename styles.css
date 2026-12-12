@@ -4827,6 +4827,29 @@ body.hide-estado-col .kpi-grid {
   border: 1px solid #43474E;
   box-shadow: 0 24px 56px -12px rgba(0, 0, 0, 0.55), 0 8px 20px -6px rgba(0, 0, 0, 0.35);
   z-index: 50;
+  scrollbar-width: thin;
+  scrollbar-color: #4B5058 transparent;
+}
+
+.ai-context-listbox::-webkit-scrollbar,
+.ai-messages::-webkit-scrollbar {
+  width: 6px;
+}
+
+.ai-context-listbox::-webkit-scrollbar-track,
+.ai-messages::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ai-context-listbox::-webkit-scrollbar-thumb,
+.ai-messages::-webkit-scrollbar-thumb {
+  background: rgba(142, 145, 153, 0.38);
+  border-radius: 9999px;
+}
+
+.ai-context-listbox::-webkit-scrollbar-thumb:hover,
+.ai-messages::-webkit-scrollbar-thumb:hover {
+  background: rgba(173, 200, 245, 0.65);
 }
 
 .ai-context-listbox.hidden {
