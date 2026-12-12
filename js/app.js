@@ -27,7 +27,7 @@ import {
   updatePersonaProfile,
   uploadActuacionFile,
   sendAiChat
-} from './api.js?v=20261211-6';
+} from './api.js?v=20261211-7';
 import {
   AVATAR_ICONS,
   AVATAR_PASTEL_SWATCHES,
@@ -41,7 +41,7 @@ import {
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261211-6';
+} from './ui.js?v=20261211-7';
 import {
   analyzeImportDuplicates,
   buildWhatsAppUrl,
@@ -57,7 +57,7 @@ import {
   normalizeExpedienteKey,
   parseWorkbookSheets,
   readExcelWorkbook
-} from './utils.js?v=20261211-6';
+} from './utils.js?v=20261211-7';
 
 // PIN de seguridad para eliminar perfiles de encargado desde la pantalla inicial
 const DELETE_PROFILE_PIN = '1234';
@@ -535,10 +535,9 @@ function getFilteredExpedientes() {
 // ==========================================================================
 
 const AI_QUICK_PROMPTS = [
-  '¿Qué expedientes tengo pendientes y cuál priorizo?',
-  'Resume mi cartera por especialidad',
-  'Detecta expedientes incompletos o sin revisar',
-  'Redacta un borrador de impulso procesal'
+  'Resume mis pendientes',
+  'Priorizar expedientes',
+  'Borrador de impulso procesal'
 ];
 
 const aiFab = document.getElementById('aiFab');
@@ -547,7 +546,12 @@ const aiFabIconClose = document.getElementById('aiFabIconClose');
 const aiPanel = document.getElementById('aiPanel');
 const btnAiClose = document.getElementById('btnAiClose');
 const btnAiClear = document.getElementById('btnAiClear');
-const aiContextSelect = document.getElementById('aiContextSelect');
+const btnAiAttach = document.getElementById('btnAiAttach');
+const aiContextDropdown = document.getElementById('aiContextDropdown');
+const aiContextTrigger = document.getElementById('aiContextTrigger');
+const aiContextListbox = document.getElementById('aiContextListbox');
+const aiContextLabel = document.getElementById('aiContextLabel');
+const aiContextChevron = document.getElementById('aiContextChevron');
 const aiMessages = document.getElementById('aiMessages');
 const aiChatForm = document.getElementById('aiChatForm');
 const aiInput = document.getElementById('aiInput');
@@ -556,6 +560,7 @@ const btnAiSend = document.getElementById('btnAiSend');
 const aiState = {
   open: false,
   loading: false,
+  contextOpen: false,
   focusedExpedienteId: '',
   messages: []
 };
@@ -601,27 +606,46 @@ function getActiveProfileExpedientes() {
   return getPersonaExpedientes().filter((item) => !item.archivado && !item.deleted);
 }
 
+function setAiContextOpen(open) {
+  aiState.contextOpen = Boolean(open);
+  if (aiContextTrigger) aiContextTrigger.setAttribute('aria-expanded', String(aiState.contextOpen));
+  if (aiContextListbox) aiContextListbox.classList.toggle('hidden', !aiState.contextOpen);
+  if (aiContextChevron) aiContextChevron.style.transform = aiState.contextOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+}
+
 function refreshAiContextOptions() {
-  if (!aiContextSelect) return;
+  if (!aiContextListbox || !aiContextLabel) return;
   const activeItems = getActiveProfileExpedientes();
   const prevId = aiState.focusedExpedienteId;
-  const stillValid = prevId && activeItems.some((item) => item.id === prevId);
-  aiState.focusedExpedienteId = stillValid ? prevId : '';
+  const matched = prevId ? activeItems.find((item) => item.id === prevId) : null;
+  aiState.focusedExpedienteId = matched ? matched.id : '';
+  aiContextLabel.textContent = matched ? (matched.expediente || 'Sin número') : 'Todos los expedientes';
 
-  const optionsHtml = [
-    '<option value="">Contexto: Todos mis expedientes</option>',
+  const allSelected = !aiState.focusedExpedienteId;
+  const options = [
+    `<li role="option" data-value="" data-label="Todos los expedientes" aria-selected="${allSelected}" class="ai-context-option">
+      <div class="ai-context-option-left">
+        <span class="material-symbols-outlined" aria-hidden="true">folder_copy</span>
+        <span class="ai-context-option-text">Todos los expedientes</span>
+      </div>
+      <span class="ai-context-option-check material-symbols-outlined${allSelected ? '' : ' hidden'}" aria-hidden="true">check</span>
+    </li>`,
     ...activeItems.map((item) => {
+      const selected = aiState.focusedExpedienteId === item.id;
       const label = item.expediente || 'Sin número';
-      const detail = item.demandante || item.materia || item.especialidad || '';
-      const shortDetail = detail.length > 32 ? `${detail.slice(0, 32)}…` : detail;
-      return `<option value="${escapeHtml(item.id)}">${escapeHtml(
-        shortDetail ? `${label} — ${shortDetail}` : label
-      )}</option>`;
+      const detail = item.demandante || item.materia || '';
+      const fullLabel = detail ? `${label} — ${detail}` : label;
+      return `<li role="option" data-value="${escapeHtml(item.id)}" data-label="${escapeHtml(label)}" aria-selected="${selected}" class="ai-context-option">
+        <div class="ai-context-option-left">
+          <span class="material-symbols-outlined" aria-hidden="true">gavel</span>
+          <span class="ai-context-option-text" title="${escapeHtml(fullLabel)}">${escapeHtml(fullLabel)}</span>
+        </div>
+        <span class="ai-context-option-check material-symbols-outlined${selected ? '' : ' hidden'}" aria-hidden="true">check</span>
+      </li>`;
     })
-  ].join('');
+  ];
 
-  aiContextSelect.innerHTML = optionsHtml;
-  aiContextSelect.value = aiState.focusedExpedienteId;
+  aiContextListbox.innerHTML = options.join('');
 }
 
 function serializeExpedienteSummary(item) {
@@ -893,6 +917,7 @@ function openAiPanel() {
 
 function closeAiPanel() {
   if (!aiPanel) return;
+  setAiContextOpen(false);
   aiState.open = false;
   aiPanel.classList.add('hidden');
   if (aiFab) aiFab.setAttribute('aria-expanded', 'false');
@@ -3596,14 +3621,38 @@ function bindEvents() {
     });
   }
 
-  if (aiContextSelect) {
-    aiContextSelect.addEventListener('change', (e) => {
-      aiState.focusedExpedienteId = String(e.target.value || '');
+  if (aiContextTrigger) {
+    aiContextTrigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setAiContextOpen(!aiState.contextOpen);
+    });
+  }
+
+  if (btnAiAttach) {
+    btnAiAttach.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setAiContextOpen(!aiState.contextOpen);
+    });
+  }
+
+  if (aiContextListbox) {
+    aiContextListbox.addEventListener('click', (e) => {
+      const opt = e.target.closest('[role="option"]');
+      if (!opt) return;
+      aiState.focusedExpedienteId = String(opt.dataset.value || '');
+      refreshAiContextOptions();
+      setAiContextOpen(false);
       if (aiState.open) {
         renderAiMessages();
       }
     });
   }
+
+  document.addEventListener('click', (e) => {
+    if (aiState.contextOpen && aiContextDropdown && !aiContextDropdown.contains(e.target) && e.target !== btnAiAttach) {
+      setAiContextOpen(false);
+    }
+  });
 
   if (aiInput) {
     aiInput.addEventListener('input', () => {
