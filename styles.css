@@ -77,7 +77,7 @@ button {
   flex-direction: column;
   justify-content: space-between;
   padding: 24px;
-  background: #FAF8FF;
+  background-color: #FAF9F5;
   color: #191B23;
   animation: fadeIn 0.25s ease;
 }
@@ -85,6 +85,16 @@ button {
 @media (min-width: 768px) {
   .welcome-screen {
     padding: 32px 40px;
+  }
+}
+
+@media (min-width: 960px) {
+  .welcome-screen {
+    background-image: url('assets/brand-hero.png?v=20261212-4');
+    background-repeat: no-repeat;
+    background-position: left center;
+    background-size: auto 100%;
+    padding-left: clamp(360px, 40vw, 560px);
   }
 }
 
