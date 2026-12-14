@@ -27,7 +27,7 @@ import {
   updatePersonaProfile,
   uploadActuacionFile,
   sendAiChat
-} from './api.js?v=20261211-7';
+} from './api.js?v=20261214-2';
 import {
   AVATAR_ICONS,
   AVATAR_PASTEL_SWATCHES,
@@ -41,7 +41,7 @@ import {
   renderPersonasGrid,
   renderSidebar,
   showToast
-} from './ui.js?v=20261211-7';
+} from './ui.js?v=20261214-2';
 import {
   analyzeImportDuplicates,
   buildWhatsAppUrl,
@@ -57,7 +57,12 @@ import {
   normalizeExpedienteKey,
   parseWorkbookSheets,
   readExcelWorkbook
-} from './utils.js?v=20261211-7';
+} from './utils.js?v=20261214-2';
+import {
+  initMotionEngine,
+  playWelcomeChoreography,
+  playWorkspaceReveal
+} from './motion.js?v=20261214-2';
 
 // PIN de seguridad para eliminar perfiles de encargado desde la pantalla inicial
 const DELETE_PROFILE_PIN = '1234';
@@ -1457,6 +1462,7 @@ function enterWorkspace(personaId, { skipHistory = false } = {}) {
   welcomeScreen.classList.add('hidden');
   appShell.classList.remove('hidden');
   refreshWorkspace();
+  playWorkspaceReveal();
 
   if (!skipHistory) {
     window.history.pushState(
@@ -1478,6 +1484,7 @@ function returnToWelcome({ skipHistory = false } = {}) {
   appShell.classList.add('hidden');
   renderPersonasGrid(state.personas, state.expedientes);
   welcomeScreen.classList.remove('hidden');
+  playWelcomeChoreography();
 
   if (!skipHistory) {
     window.history.pushState({ view: 'welcome' }, '', '#/');
@@ -3712,6 +3719,46 @@ function bindEvents() {
     });
   }
 
+  // Android / Mobile Bottom Bar
+  const btnMobileNavSidebar = document.getElementById('btnMobileNavSidebar');
+  const btnMobileNavPending = document.getElementById('btnMobileNavPending');
+  const btnMobileNavNew = document.getElementById('btnMobileNavNew');
+  const btnMobileNavAi = document.getElementById('btnMobileNavAi');
+
+  if (btnMobileNavSidebar) {
+    btnMobileNavSidebar.addEventListener('click', () => openSidebarMobile());
+  }
+  if (btnMobileNavPending) {
+    btnMobileNavPending.addEventListener('click', () => {
+      state.filter = state.filter === 'pendientes' ? 'todos' : 'pendientes';
+      btnMobileNavPending.classList.toggle('is-active', state.filter === 'pendientes');
+      segmentButtons.forEach((b) => {
+        const active = b.dataset.filter === state.filter;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+      refreshWorkspace();
+    });
+  }
+  if (btnMobileNavNew) {
+    btnMobileNavNew.addEventListener('click', () => {
+      if (!state.editorMode) {
+        showToast('Activa el Modo Editor para crear expedientes.', 'error');
+        return;
+      }
+      openCreateModal();
+    });
+  }
+  if (btnMobileNavAi) {
+    btnMobileNavAi.addEventListener('click', () => {
+      if (aiState.open) {
+        closeAiPanel();
+      } else {
+        openAiPanel();
+      }
+    });
+  }
+
   // Browser Back / Forward navigation (popstate)
   window.addEventListener('popstate', (e) => {
     const nextState = e.state;
@@ -3732,7 +3779,9 @@ function bindEvents() {
 
 // Init
 applyAdminSettings();
+initMotionEngine();
 subscribeSyncStatus(updateSyncUi);
 bindEvents();
 loadData();
+playWelcomeChoreography();
 startAutoSyncLoop();

@@ -5014,20 +5014,111 @@ body.hide-estado-col .kpi-grid {
 
 @media (max-width: 768px) {
   .ai-fab {
-    bottom: 84px;
-    right: 20px;
-    width: 50px;
-    height: 50px;
+    display: none;
   }
 
   .ai-panel {
     left: 12px;
     right: 12px;
-    bottom: 12px;
+    bottom: calc(74px + env(safe-area-inset-bottom));
     width: auto;
-    height: min(78dvh, 540px);
+    height: min(74dvh, 540px);
     max-width: calc(100vw - 24px);
-    max-height: calc(100dvh - 24px);
-    border-radius: 16px;
+    max-height: calc(100dvh - 96px - env(safe-area-inset-bottom));
+    border-radius: 20px;
+  }
+}
+
+/* ==========================================================================
+   Android-Native Touch Ergonomics, Safe Areas & GPU Motion Optimization
+   ========================================================================== */
+
+html,
+body {
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.topbar.is-scrolled {
+  box-shadow: 0 6px 20px -6px rgba(15, 23, 42, 0.12);
+}
+
+.persona-card,
+.kpi-card,
+.mobile-card,
+.ai-panel,
+.ai-fab {
+  will-change: transform, opacity;
+}
+
+.mobile-bottom-bar {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .fab-mobile {
+    display: none !important;
+  }
+
+  .workspace {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+
+  .mobile-bottom-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 940;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    align-items: center;
+    gap: 4px;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    background: rgba(255, 255, 255, 0.94);
+    border-top: 1px solid #E5E7EB;
+    box-shadow: 0 -8px 24px -8px rgba(15, 23, 42, 0.1);
+  }
+
+  .mobile-nav-btn {
+    min-height: 48px;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 600;
+    transition: background-color 0.12s ease, color 0.12s ease;
+  }
+
+  .mobile-nav-btn .material-symbols-outlined {
+    font-size: 22px;
+  }
+
+  .mobile-nav-btn.is-active,
+  .mobile-nav-btn:active {
+    background: #EFF6FF;
+    color: #007AFF;
+  }
+
+  .mobile-nav-btn-primary {
+    color: #007AFF;
+  }
+
+  .btn-primary,
+  .btn-secondary,
+  .btn-icon-close,
+  .sidebar-item {
+    min-height: 44px;
+  }
+
+  .wide-modal,
+  .mini-modal {
+    max-height: 90dvh;
+    padding-bottom: env(safe-area-inset-bottom);
   }
 }
