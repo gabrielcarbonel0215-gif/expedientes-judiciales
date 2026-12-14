@@ -240,6 +240,46 @@ button {
   }
 }
 
+@media (min-width: 960px) {
+  .welcome-screen {
+    min-height: 100dvh;
+    padding: 20px 32px 20px clamp(350px, 39vw, 520px);
+  }
+
+  .welcome-container {
+    padding: 8px 0;
+    gap: 16px;
+    max-width: 720px;
+  }
+
+  .welcome-title {
+    font-size: 28px;
+    line-height: 34px;
+  }
+
+  .personas-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .persona-card {
+    padding: 18px 12px;
+    gap: 10px;
+    border-radius: 16px;
+  }
+
+  .persona-avatar {
+    width: 52px;
+    height: 52px;
+    font-size: 19px;
+  }
+
+  .persona-name {
+    font-size: 15px;
+    line-height: 20px;
+  }
+}
+
 .persona-card {
   position: relative;
   cursor: pointer;
