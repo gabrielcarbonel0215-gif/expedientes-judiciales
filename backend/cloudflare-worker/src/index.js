@@ -20,6 +20,18 @@ const AI_DEFAULT_MODEL = 'gemini-4-hydrogen';
 const AI_LITE_MODEL = 'gemini-3.5-flash-lite';
 const AI_MAX_MESSAGES = 10;
 const AI_MAX_CONTEXT_CHARS = 32000;
+const AI_EXTRACT_MAX_BASE64_CHARS = 6000000;
+const AI_ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const AI_ALLOWED_ESPECIALIDADES = new Set([
+  'Laboral',
+  'Civil',
+  'Familia',
+  'Penal',
+  'Contencioso Adm.',
+  'Constitucional',
+  'Otros'
+]);
+
 const AI_SYSTEM_INSTRUCTION = [
   'Eres un asistente jurídico de apoyo especializado en expedientes judiciales del Perú.',
   'Responde siempre en español claro, profesional y conciso.',
@@ -27,6 +39,59 @@ const AI_SYSTEM_INSTRUCTION = [
   'Basa tus respuestas únicamente en los datos proporcionados en el contexto; nunca inventes hechos, fechas, resoluciones ni estados procesales ausentes.',
   'Recuerda brevemente cuando corresponda que el abogado responsable debe validar plazos, datos y borradores de escritos antes de presentarlos.'
 ].join(' ');
+
+const AI_EXTRACT_SYSTEM_INSTRUCTION = [
+  'Eres un especialista en digitalización de resoluciones judiciales y disposiciones fiscales del Perú (Poder Judicial / Ministerio Público).',
+  'Analiza la imagen de la resolución (puede estar ligeramente inclinada, con sombras, marcas de resaltador o sellos/firmas digitales impresos).',
+  'Extrae ÚNICAMENTE los datos que sean legibles en la imagen; si un campo no aparece o es ilegible, devuelve cadena vacía "". Nunca inventes información.',
+  'Reglas de formato estrictas:',
+  '1) expediente: número exacto del expediente judicial (ej. 00215-2019-0-1101-JR-CI-02) o carpeta fiscal.',
+  '2) especialidad: elige exactamente una de: Laboral, Civil, Familia, Penal, Contencioso Adm., Constitucional, Otros.',
+  '3) materia: materia o delito específico (ej. DERECHOS LABORALES, USURPACIÓN, ALIMENTOS).',
+  '4) juzgado_sala: nombre completo del juzgado, sala o fiscalía.',
+  '5) especialista_legal: nombre del especialista legal, secretario o fiscal responsable.',
+  '6) juez: nombre del juez/a si aparece en el encabezado o firma.',
+  '7) demandante / demandado: si hay una sola parte, pon su nombre limpio. Si hay varios demandantes, agraviados, demandados, imputados o litisconsortes, pon únicamente el principal seguido de " y otros" (ej. "GARCÍA PÉREZ JUAN y otros") y coloca la lista completa en otros_litisconsortes.',
+  '8) ultima_resolucion: número o etiqueta breve de la resolución si aparece (ej. "Res. 16", "Auto de Vista", "Disposición N° 03").',
+  '9) fecha_ultima: fecha de emisión de la resolución convertida estrictamente a formato DD/MM/YYYY (incluso si está escrita en letras, ej. "dieciséis de diciembre de dos mil veintiséis" -> "16/12/2026").',
+  '10) audiencias: si el cuerpo cita a una audiencia, diligencia o plazo importante con fecha y hora (incluso en letras), resúmelo brevemente en formato legible con DD/MM/YYYY y hora.',
+  '11) otros_litisconsortes: lista completa de litisconsortes/partes adicionales cuando haya más de un demandante o demandado.'
+].join(' ');
+
+const AI_EXTRACT_RESPONSE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    expediente: { type: 'STRING' },
+    especialidad: {
+      type: 'STRING',
+      enum: ['Laboral', 'Civil', 'Familia', 'Penal', 'Contencioso Adm.', 'Constitucional', 'Otros']
+    },
+    materia: { type: 'STRING' },
+    juzgado_sala: { type: 'STRING' },
+    especialista_legal: { type: 'STRING' },
+    juez: { type: 'STRING' },
+    demandante: { type: 'STRING' },
+    demandado: { type: 'STRING' },
+    ultima_resolucion: { type: 'STRING' },
+    fecha_ultima: { type: 'STRING' },
+    audiencias: { type: 'STRING' },
+    otros_litisconsortes: { type: 'STRING' }
+  },
+  required: [
+    'expediente',
+    'especialidad',
+    'materia',
+    'juzgado_sala',
+    'especialista_legal',
+    'juez',
+    'demandante',
+    'demandado',
+    'ultima_resolucion',
+    'fecha_ultima',
+    'audiencias',
+    'otros_litisconsortes'
+  ]
+};
 
 const SELECT_COLUMNS = `
   id,
@@ -710,19 +775,23 @@ async function handleSyncExpedientes(request, env, ctx, origin) {
   );
 }
 
-async function callGeminiModel({ apiKey, model, systemPrompt, contents, timeoutMs = 25000 }) {
+async function callGeminiModel({ apiKey, model, systemPrompt, contents, generationConfig = null, timeoutMs = 25000 }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const payload = {
+    systemInstruction: { parts: [{ text: systemPrompt }] },
+    contents
+  };
+  if (generationConfig) {
+    payload.generationConfig = generationConfig;
+  }
   try {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json; charset=utf-8' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents
-        }),
+        body: JSON.stringify(payload),
         signal: controller.signal
       }
     );
@@ -845,6 +914,193 @@ async function handleAiChat(request, env, origin) {
   return jsonResponse({ ok: true, reply, model: usedModel }, 200, origin);
 }
 
+async function handleAiExtractExpediente(request, env, origin) {
+  const apiKey = String(env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    return jsonResponse({ ok: false, error: 'GEMINI_API_KEY no está configurada en el Worker.' }, 503, origin);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ ok: false, error: 'JSON inválido en la solicitud de escaneo.' }, 400, origin);
+  }
+
+  let rawBase64 = String(body?.imageBase64 || '').trim();
+  let mimeType = String(body?.mimeType || 'image/jpeg').trim().toLowerCase();
+
+  const dataUrlMatch = rawBase64.match(/^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i);
+  if (dataUrlMatch) {
+    mimeType = dataUrlMatch[1].toLowerCase();
+    rawBase64 = dataUrlMatch[2];
+  }
+
+  if (!rawBase64) {
+    return jsonResponse({ ok: false, error: 'No se recibió ninguna imagen para analizar.' }, 400, origin);
+  }
+
+  if (!AI_ALLOWED_IMAGE_MIMES.has(mimeType)) {
+    return jsonResponse(
+      { ok: false, error: 'Formato de imagen no soportado. Usa JPG, PNG o WEBP.' },
+      400,
+      origin
+    );
+  }
+
+  if (rawBase64.length > AI_EXTRACT_MAX_BASE64_CHARS) {
+    return jsonResponse(
+      { ok: false, error: 'La imagen es demasiado pesada. Intenta con una foto más pequeña.' },
+      413,
+      origin
+    );
+  }
+
+  const contents = [
+    {
+      role: 'user',
+      parts: [
+        {
+          text: 'Lee esta resolución judicial o disposición fiscal y extrae los datos solicitados en formato JSON estricto.'
+        },
+        {
+          inlineData: {
+            mimeType,
+            data: rawBase64
+          }
+        }
+      ]
+    }
+  ];
+
+  const generationConfig = {
+    responseMimeType: 'application/json',
+    responseSchema: AI_EXTRACT_RESPONSE_SCHEMA,
+    temperature: 0.1
+  };
+
+  let usedModel = AI_DEFAULT_MODEL;
+  let attempt = await callGeminiModel({
+    apiKey,
+    model: usedModel,
+    systemPrompt: AI_EXTRACT_SYSTEM_INSTRUCTION,
+    contents,
+    generationConfig,
+    timeoutMs: 35000
+  });
+
+  const shouldFallback =
+    attempt.timedOut ||
+    attempt.networkError ||
+    (attempt.res && (attempt.res.status >= 500 || attempt.res.status === 524));
+
+  if (shouldFallback) {
+    usedModel = AI_LITE_MODEL;
+    attempt = await callGeminiModel({
+      apiKey,
+      model: usedModel,
+      systemPrompt: AI_EXTRACT_SYSTEM_INSTRUCTION,
+      contents,
+      generationConfig,
+      timeoutMs: 30000
+    });
+  }
+
+  if (attempt.timedOut || attempt.networkError || !attempt.res) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: attempt.timedOut
+          ? 'La lectura de la imagen tardó demasiado. Intenta con una foto más clara o cercana.'
+          : attempt.networkError || 'Error de red al conectar con Gemini.'
+      },
+      502,
+      origin
+    );
+  }
+
+  const geminiRes = attempt.res;
+  const geminiData = attempt.data;
+
+  if (!geminiRes.ok) {
+    const detail = geminiData?.error?.message || `Error HTTP ${geminiRes.status} de Gemini`;
+    if (geminiRes.status === 400) {
+      return jsonResponse({ ok: false, error: detail }, 400, origin);
+    }
+    if (geminiRes.status === 401 || geminiRes.status === 403) {
+      return jsonResponse({ ok: false, error: 'Clave o permisos de Gemini rechazados.' }, 403, origin);
+    }
+    if (geminiRes.status === 429) {
+      return jsonResponse(
+        { ok: false, error: 'Límite de cuota de Gemini alcanzado. Intenta nuevamente en unos segundos.' },
+        429,
+        origin
+      );
+    }
+    return jsonResponse(
+      { ok: false, error: `Servicio de Gemini temporalmente no disponible (${geminiRes.status}).` },
+      502,
+      origin
+    );
+  }
+
+  const parts = geminiData?.candidates?.[0]?.content?.parts || [];
+  const rawText = parts
+    .filter((p) => !p?.thought && typeof p?.text === 'string')
+    .map((p) => p.text)
+    .join('')
+    .trim();
+
+  if (!rawText) {
+    return jsonResponse({ ok: false, error: 'No se pudo leer texto legible de la imagen.' }, 502, origin);
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    const match = rawText.match(/\{[\s\S]*\}/);
+    if (!match) {
+      return jsonResponse({ ok: false, error: 'La respuesta de IA no tuvo formato JSON válido.' }, 502, origin);
+    }
+    try {
+      parsed = JSON.parse(match[0]);
+    } catch {
+      return jsonResponse({ ok: false, error: 'No se pudo interpretar los datos extraídos.' }, 502, origin);
+    }
+  }
+
+  const cleanStr = (v) => String(v ?? '').trim();
+  const rawEsp = cleanStr(parsed?.especialidad);
+  const especialidad = AI_ALLOWED_ESPECIALIDADES.has(rawEsp) ? rawEsp : 'Otros';
+  const juez = cleanStr(parsed?.juez);
+  const otrosLitisconsortes = cleanStr(parsed?.otros_litisconsortes);
+  const audiencias = cleanStr(parsed?.audiencias);
+
+  const noteLines = [];
+  if (juez) noteLines.push(`Juez: ${juez}`);
+  if (audiencias) noteLines.push(`Audiencia/Diligencia: ${audiencias}`);
+  if (otrosLitisconsortes) noteLines.push(`Litisconsortes: ${otrosLitisconsortes}`);
+
+  const extracted = {
+    expediente: cleanStr(parsed?.expediente),
+    especialidad,
+    materia: cleanStr(parsed?.materia),
+    juzgado_sala: cleanStr(parsed?.juzgado_sala),
+    especialista_legal: cleanStr(parsed?.especialista_legal),
+    juez,
+    demandante: cleanStr(parsed?.demandante),
+    demandado: cleanStr(parsed?.demandado),
+    ultima_resolucion: cleanStr(parsed?.ultima_resolucion),
+    fecha_ultima: cleanStr(parsed?.fecha_ultima),
+    audiencias,
+    otros_litisconsortes: otrosLitisconsortes,
+    notas: noteLines.join('\n')
+  };
+
+  return jsonResponse({ ok: true, data: extracted, model: usedModel }, 200, origin);
+}
+
 export default {
   async fetch(request, env, ctx) {
     const origin = request.headers.get('Origin');
@@ -909,6 +1165,10 @@ export default {
 
       if (request.method === 'POST' && pathname === '/api/ai/chat') {
         return await handleAiChat(request, env, origin);
+      }
+
+      if (request.method === 'POST' && pathname === '/api/ai/extract-expediente') {
+        return await handleAiExtractExpediente(request, env, origin);
       }
 
       return jsonResponse({ ok: false, error: 'Ruta no encontrada' }, 404, origin);
