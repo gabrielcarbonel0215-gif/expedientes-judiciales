@@ -88,8 +88,11 @@ function isolateScroll(el) {
     'wheel',
     (e) => {
       e.stopPropagation();
+      if (el.scrollHeight <= el.clientHeight) {
+        e.preventDefault();
+      }
     },
-    { passive: true }
+    { passive: false }
   );
   el.addEventListener(
     'touchmove',
