@@ -81,6 +81,25 @@ function isEditorModeActive() {
   return btnModeEdit.classList.contains('active') || btnModeEdit.getAttribute('aria-selected') === 'true';
 }
 
+function isolateScroll(el) {
+  if (!el) return;
+  el.setAttribute('data-lenis-prevent', '');
+  el.addEventListener(
+    'wheel',
+    (e) => {
+      e.stopPropagation();
+    },
+    { passive: true }
+  );
+  el.addEventListener(
+    'touchmove',
+    (e) => {
+      e.stopPropagation();
+    },
+    { passive: true }
+  );
+}
+
 export function initScannerUI() {
   const aiPanel = document.getElementById('aiPanel');
   const aiMessages = document.getElementById('aiMessages');
@@ -90,9 +109,9 @@ export function initScannerUI() {
   if (!aiPanel || !aiMessages || !aiComposerWrap) return;
   if (document.getElementById('aiScannerView')) return;
 
-  // Permitir scroll nativo dentro del panel IA (evita que Lenis intercepte la rueda/gesto)
-  aiPanel.setAttribute('data-lenis-prevent', '');
-  aiMessages.setAttribute('data-lenis-prevent', '');
+  // Aislar eventos de scroll (wheel y touchmove) dentro del panel IA y del chat
+  isolateScroll(aiPanel);
+  isolateScroll(aiMessages);
 
   // Fila centrada de pestañas Chat | Escáner justo debajo del encabezado
   const tabsRow = document.createElement('div');
@@ -154,6 +173,8 @@ export function initScannerUI() {
   const cameraInput = document.getElementById('aiScannerCameraInput');
   const btnCamera = document.getElementById('btnScannerCamera');
   const btnUpload = document.getElementById('btnScannerUpload');
+
+  isolateScroll(thread);
 
   function scrollThreadToBottom() {
     thread.scrollTop = thread.scrollHeight;
