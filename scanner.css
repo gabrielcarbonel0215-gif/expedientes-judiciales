@@ -1,3 +1,19 @@
+/* Bloquear scroll del fondo cuando hay un modal abierto */
+html.modal-scroll-locked,
+body.modal-scroll-locked {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+.wide-modal-body,
+.mini-modal-body,
+#aiMessages,
+.ai-scanner-thread {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
 /* Contenedor centrado de pestañas Chat / Escáner debajo del encabezado */
 .ai-tabs-row {
   display: flex;
@@ -45,14 +61,6 @@
 
 .ai-tab-btn .material-symbols-outlined {
   font-size: 15px;
-}
-
-/* Asegurar scroll interno fluido dentro del chat y del escáner (sin que Lenis lo bloquee) */
-#aiMessages,
-.ai-scanner-thread {
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  touch-action: pan-y;
 }
 
 /* Vista de Escáner (estilo chat conversacional) */
