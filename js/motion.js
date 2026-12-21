@@ -3,7 +3,7 @@
  * Usa scroll nativo del navegador para no bloquear modales ni paneles de chat/escáner.
  */
 
-import { initScannerUI } from './scanner.js?v=20261221-7';
+import { initScannerUI } from './scanner.js?v=20261221-8';
 
 let initialized = false;
 let modalObserver = null;
@@ -13,7 +13,7 @@ function ensureScannerStylesheet() {
   if (document.querySelector('link[data-scanner-css]')) return;
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = 'scanner.css?v=20261221-7';
+  link.href = 'scanner.css?v=20261221-8';
   link.dataset.scannerCss = '1';
   document.head.appendChild(link);
 }
@@ -83,7 +83,7 @@ function initTactileFeedback() {
   if (!gsap) return;
 
   const SELECTOR =
-    '.persona-card, .btn-primary, .btn-secondary, .sidebar-item, .mobile-nav-btn, .ai-quick-btn, .ai-fab, .btn-welcome-edit, .ai-tab-btn, .ai-scanner-pill-btn, .scan-action-btn';
+    '.persona-card, .btn-primary, .btn-secondary, .sidebar-item, .mobile-nav-btn, .ai-quick-btn, .ai-fab, .btn-welcome-edit, .ai-tab-btn, .ai-scanner-pill-btn, .ai-scanner-send-btn, .scan-action-btn';
 
   let activeEl = null;
 
