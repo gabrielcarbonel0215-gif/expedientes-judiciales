@@ -3,7 +3,7 @@
  * Anima exclusivamente transform, opacity y clip-path para mantener 60fps estables en GPU.
  */
 
-import { initScannerUI } from './scanner.js?v=20261221-2';
+import { initScannerUI } from './scanner.js?v=20261221-3';
 
 let lenisInstance = null;
 let initialized = false;
@@ -13,7 +13,7 @@ function ensureScannerStylesheet() {
   if (document.querySelector('link[data-scanner-css]')) return;
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = 'scanner.css?v=20261221-2';
+  link.href = 'scanner.css?v=20261221-3';
   link.dataset.scannerCss = '1';
   document.head.appendChild(link);
 }
@@ -80,7 +80,7 @@ function initTactileFeedback() {
   if (!gsap) return;
 
   const SELECTOR =
-    '.persona-card, .btn-primary, .btn-secondary, .sidebar-item, .mobile-nav-btn, .ai-quick-btn, .ai-fab, .btn-welcome-edit, .ai-tab-btn, .ai-scanner-btn';
+    '.persona-card, .btn-primary, .btn-secondary, .sidebar-item, .mobile-nav-btn, .ai-quick-btn, .ai-fab, .btn-welcome-edit, .ai-tab-btn, .ai-scanner-pill-btn, .scan-action-btn';
 
   let activeEl = null;
 
