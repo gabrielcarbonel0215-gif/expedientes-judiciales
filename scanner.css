@@ -47,6 +47,14 @@
   font-size: 15px;
 }
 
+/* Asegurar scroll interno fluido dentro del chat y del escáner (sin que Lenis lo bloquee) */
+#aiMessages,
+.ai-scanner-thread {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
 /* Vista de Escáner (estilo chat conversacional) */
 .ai-scanner-view {
   flex: 1;
@@ -144,7 +152,7 @@
   color: #9AA0AC !important;
 }
 
-/* Indicador de lectura (dots animados) */
+/* Indicador de lectura */
 .scan-thinking {
   display: inline-flex;
   align-items: center;
