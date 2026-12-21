@@ -2,6 +2,16 @@ const WORKER_EXTRACT_URL = 'https://expedientes-judiciales-api.savialex.workers.
 const MAX_IMAGE_DIM = 1600;
 const JPEG_QUALITY = 0.84;
 
+const ALLOWED_ESPECIALIDADES = [
+  'Laboral',
+  'Civil',
+  'Familia',
+  'Penal',
+  'Contencioso Adm.',
+  'Constitucional',
+  'Otros'
+];
+
 let activeTab = 'chat';
 let isScanning = false;
 
@@ -11,6 +21,130 @@ function escapeHtml(text) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function normalizeHeaderKey(raw) {
+  return String(raw || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[*_`~>•\-:°º]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function normalizeEspecialidadValue(raw) {
+  const clean = normalizeHeaderKey(raw);
+  if (!clean) return '';
+  if (clean.includes('laboral')) return 'Laboral';
+  if (clean.includes('civil')) return 'Civil';
+  if (clean.includes('familia')) return 'Familia';
+  if (clean.includes('penal')) return 'Penal';
+  if (clean.includes('contencioso') || clean.includes('adm')) return 'Contencioso Adm.';
+  if (clean.includes('constitucional') || clean.includes('amparo') || clean.includes('habeas')) return 'Constitucional';
+  if (clean.includes('otro')) return 'Otros';
+  const exact = ALLOWED_ESPECIALIDADES.find((e) => e.toLowerCase() === clean);
+  return exact || '';
+}
+
+function parseExpedienteText(rawText) {
+  const text = String(rawText || '').trim();
+  if (!text) return {};
+
+  // 1. Si pegaron un JSON directamente (por ej. desde un Gem o ChatGPT)
+  const jsonMatch = text.match(/\{[\s\S]*\}/);
+  if (jsonMatch && text.startsWith('{')) {
+    try {
+      const obj = JSON.parse(jsonMatch[0]);
+      if (obj && typeof obj === 'object') {
+        return {
+          expediente: String(obj.expediente || obj.numero_expediente || '').trim(),
+          especialidad: normalizeEspecialidadValue(obj.especialidad || ''),
+          materia: String(obj.materia || obj.delito || '').trim(),
+          juzgado_sala: String(obj.juzgado_sala || obj.juzgado || obj.fiscalia || '').trim(),
+          especialista_legal: String(obj.especialista_legal || obj.especialista || obj.fiscal || '').trim(),
+          demandante: String(obj.demandante || obj.agraviado || '').trim(),
+          demandado: String(obj.demandado || obj.imputado || '').trim(),
+          ultima_resolucion: String(obj.ultima_resolucion || obj.resolucion || '').trim(),
+          fecha_ultima: String(obj.fecha_ultima || obj.fecha || '').trim()
+        };
+      }
+    } catch {
+      // Continuar con el parser por líneas
+    }
+  }
+
+  // 2. Parser por líneas (soporta formatos de Gemini Web/Gems, PJ, CEJ, Markdown con **)
+  const result = {
+    expediente: '',
+    especialidad: '',
+    materia: '',
+    juzgado_sala: '',
+    especialista_legal: '',
+    demandante: '',
+    demandado: '',
+    ultima_resolucion: '',
+    fecha_ultima: ''
+  };
+
+  const labelRules = [
+    ['expediente', ['expediente', 'n expediente', 'no expediente', 'numero de expediente', 'carpeta fiscal', 'exp']],
+    ['especialidad', ['especialidad']],
+    ['materia', ['materia', 'materia especifica', 'delito', 'proceso']],
+    ['juzgado_sala', ['juzgado / sala', 'juzgado sala', 'juzgado', 'sala', 'fiscalia', 'organo jurisdiccional', 'dependencia']],
+    ['especialista_legal', ['especialista legal', 'especialista / fiscal', 'especialista fiscal', 'especialista', 'secretario', 'fiscal responsable', 'fiscal']],
+    ['demandante', ['demandante / agraviado', 'demandante agraviado', 'demandante', 'agraviado', 'denunciante']],
+    ['demandado', ['demandado / imputado', 'demandado imputado', 'demandado', 'imputado', 'denunciado', 'investigado']],
+    ['ultima_resolucion', ['ultima resolucion', 'ultima res', 'resolucion', 'res']],
+    ['fecha_ultima', ['fecha de ultima resolucion', 'fecha ultima resolucion', 'fecha resolucion', 'fecha ultima', 'fecha']]
+  ];
+
+  const lines = text.split(/\r?\n/);
+  for (const rawLine of lines) {
+    const line = rawLine.replace(/^\s*[-*•]+\s*/, '').trim();
+    if (!line) continue;
+
+    // Buscar separador ":" (puede estar dentro o después de **etiqueta**)
+    const colonIdx = line.indexOf(':');
+    if (colonIdx <= 0) continue;
+
+    const rawLabel = line.slice(0, colonIdx);
+    let rawValue = line.slice(colonIdx + 1).replace(/^\*+\s*/, '').replace(/\s*\*+$/, '').trim();
+    if (!rawValue || /^(-|n\/a|no especificado|no disponible|ninguno|ninguna)$/i.test(rawValue)) continue;
+
+    const normLabel = normalizeHeaderKey(rawLabel);
+    if (!normLabel) continue;
+
+    let matchedField = '';
+    for (const [field, synonyms] of labelRules) {
+      if (synonyms.some((syn) => normLabel === syn || normLabel.startsWith(`${syn} `) || normLabel.includes(syn))) {
+        matchedField = field;
+        break;
+      }
+    }
+
+    if (!matchedField) continue;
+
+    if (matchedField === 'especialidad') {
+      const normEsp = normalizeEspecialidadValue(rawValue);
+      if (normEsp) result.especialidad = normEsp;
+    } else if (!result[matchedField]) {
+      result[matchedField] = rawValue;
+    }
+  }
+
+  // Fallback: detectar código de expediente judicial peruano o carpeta fiscal en el texto si faltó etiqueta
+  if (!result.expediente) {
+    const pjMatch = text.match(/\b\d{4,5}-\d{4}-\d+-\d{4}-[A-Z]{2}-[A-Z]{2}-\d{2}\b/i);
+    if (pjMatch) {
+      result.expediente = pjMatch[0].toUpperCase();
+    } else {
+      const cfMatch = text.match(/\b(?:C\.?F\.?\s*)?\d{10,}-\d{4}-\d+-\d+\b/i);
+      if (cfMatch) result.expediente = cfMatch[0].trim();
+    }
+  }
+
+  return result;
 }
 
 function getWorkerExtractUrl() {
@@ -112,11 +246,9 @@ export function initScannerUI() {
   if (!aiPanel || !aiMessages || !aiComposerWrap) return;
   if (document.getElementById('aiScannerView')) return;
 
-  // Aislar eventos de scroll (wheel y touchmove) dentro del panel IA y del chat
   isolateScroll(aiPanel);
   isolateScroll(aiMessages);
 
-  // Fila centrada de pestañas Chat | Escáner justo debajo del encabezado
   const tabsRow = document.createElement('div');
   tabsRow.className = 'ai-tabs-row';
   tabsRow.innerHTML = `
@@ -133,7 +265,6 @@ export function initScannerUI() {
   `;
   aiPanel.insertBefore(tabsRow, aiMessages);
 
-  // Vista de Escáner en formato chat
   const scannerView = document.createElement('div');
   scannerView.id = 'aiScannerView';
   scannerView.className = 'ai-scanner-view hidden';
@@ -146,25 +277,36 @@ export function initScannerUI() {
     <div class="ai-scanner-thread" id="aiScannerThread" data-lenis-prevent aria-live="polite">
       <div class="scan-msg scan-msg-bot">
         <div class="scan-bubble">
-          Envía una foto o captura de la resolución judicial y extraeré los datos para que elijas <strong>Confirmar</strong> o <strong>Descartar</strong>.
+          Envía una <strong>foto</strong> o pega el <strong>texto</strong> (ej. de Gemini Web o de la resolución) y extraeré los datos para que elijas <strong>Confirmar</strong> o <strong>Descartar</strong>.
         </div>
       </div>
     </div>
 
     <div class="ai-scanner-composer">
-      <div class="ai-scanner-composer-bar">
-        <span class="ai-scanner-composer-hint">Foto o Ctrl + V</span>
-        <div class="ai-scanner-composer-actions">
-          <button type="button" class="ai-scanner-pill-btn" id="btnScannerUpload" title="Subir imagen">
-            <span class="material-symbols-outlined" aria-hidden="true">image</span>
-            <span>Subir</span>
-          </button>
-          <button type="button" class="ai-scanner-pill-btn ai-scanner-pill-btn-primary" id="btnScannerCamera" title="Tomar foto">
-            <span class="material-symbols-outlined" aria-hidden="true">photo_camera</span>
-            <span>Foto</span>
+      <form class="ai-scanner-composer-form" id="aiScannerForm">
+        <textarea
+          id="aiScannerTextInput"
+          class="ai-scanner-text-input"
+          rows="1"
+          placeholder="Pega aquí los datos o Ctrl+V una foto..."
+          aria-label="Pegar texto de resolución o datos de Gemini"
+        ></textarea>
+        <div class="ai-scanner-composer-footer">
+          <div class="ai-scanner-composer-actions">
+            <button type="button" class="ai-scanner-pill-btn" id="btnScannerUpload" title="Subir imagen">
+              <span class="material-symbols-outlined" aria-hidden="true">image</span>
+              <span>Subir</span>
+            </button>
+            <button type="button" class="ai-scanner-pill-btn" id="btnScannerCamera" title="Tomar foto">
+              <span class="material-symbols-outlined" aria-hidden="true">photo_camera</span>
+              <span>Foto</span>
+            </button>
+          </div>
+          <button type="submit" class="ai-scanner-send-btn" id="btnScannerSendText" title="Analizar texto" aria-label="Analizar texto" disabled>
+            <span class="material-symbols-outlined" aria-hidden="true">arrow_upward</span>
           </button>
         </div>
-      </div>
+      </form>
     </div>
   `;
   aiPanel.appendChild(scannerView);
@@ -176,11 +318,20 @@ export function initScannerUI() {
   const cameraInput = document.getElementById('aiScannerCameraInput');
   const btnCamera = document.getElementById('btnScannerCamera');
   const btnUpload = document.getElementById('btnScannerUpload');
+  const scannerForm = document.getElementById('aiScannerForm');
+  const textInput = document.getElementById('aiScannerTextInput');
+  const btnSendText = document.getElementById('btnScannerSendText');
 
   isolateScroll(thread);
 
   function scrollThreadToBottom() {
     thread.scrollTop = thread.scrollHeight;
+  }
+
+  function syncTextInputHeight() {
+    textInput.style.height = 'auto';
+    textInput.style.height = `${Math.min(textInput.scrollHeight, 96)}px`;
+    btnSendText.disabled = isScanning || !textInput.value.trim();
   }
 
   function appendBotMessage(text, extraClass = '') {
@@ -199,8 +350,22 @@ export function initScannerUI() {
     const wrap = document.createElement('div');
     wrap.className = 'scan-msg scan-msg-user';
     wrap.innerHTML = `
-      <div class="scan-bubble">
+      <div class="scan-bubble scan-bubble-photo">
         <img src="${escapeHtml(dataUrl)}" alt="Resolución enviada" class="scan-photo-thumb" />
+      </div>
+    `;
+    thread.appendChild(wrap);
+    scrollThreadToBottom();
+    return wrap;
+  }
+
+  function appendUserTextBubble(text) {
+    const wrap = document.createElement('div');
+    wrap.className = 'scan-msg scan-msg-user';
+    const preview = text.length > 280 ? `${text.slice(0, 280)}…` : text;
+    wrap.innerHTML = `
+      <div class="scan-bubble">
+        <div class="scan-user-text">${escapeHtml(preview)}</div>
       </div>
     `;
     thread.appendChild(wrap);
@@ -327,7 +492,6 @@ export function initScannerUI() {
   }
 
   function appendResultBubble(data, userBubble) {
-    // Sin campo Notas en la tarjeta de revisión
     const rows = [
       ['Expediente', data.expediente],
       ['Especialidad', data.especialidad],
@@ -341,7 +505,10 @@ export function initScannerUI() {
     ].filter(([, val]) => String(val || '').trim().length > 0);
 
     if (!rows.length) {
-      appendBotMessage('No encontré datos legibles en esa foto. Intenta acercarla más o con mejor iluminación.', 'scan-bubble-error');
+      appendBotMessage(
+        'No pude identificar campos en ese texto/imagen. Usa líneas como "Expediente: ...", "Materia: ...", "Demandante: ...", etc.',
+        'scan-bubble-error'
+      );
       return;
     }
 
@@ -392,7 +559,7 @@ export function initScannerUI() {
     btnDiscard.addEventListener('click', () => {
       wrap.remove();
       if (userBubble) userBubble.remove();
-      appendBotMessage('Descartado. Envía otra foto cuando quieras.', 'scan-bubble-muted');
+      appendBotMessage('Descartado. Envía otra foto o pega otro texto cuando quieras.', 'scan-bubble-muted');
     });
 
     thread.appendChild(wrap);
@@ -419,11 +586,22 @@ export function initScannerUI() {
     }
   }
 
+  function handleTextSubmitted(raw) {
+    const text = String(raw || '').trim();
+    if (!text || isScanning) return;
+    const userBubble = appendUserTextBubble(text);
+    const parsed = parseExpedienteText(text);
+    textInput.value = '';
+    syncTextInputHeight();
+    appendResultBubble(parsed, userBubble);
+  }
+
   async function handleFileSelected(file) {
     if (!file || isScanning) return;
     isScanning = true;
     btnCamera.disabled = true;
     btnUpload.disabled = true;
+    btnSendText.disabled = true;
 
     let userBubble = null;
     let thinkingBubble = null;
@@ -456,6 +634,7 @@ export function initScannerUI() {
       isScanning = false;
       btnCamera.disabled = false;
       btnUpload.disabled = false;
+      syncTextInputHeight();
       fileInput.value = '';
       cameraInput.value = '';
     }
@@ -468,6 +647,18 @@ export function initScannerUI() {
   btnUpload.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', () => handleFileSelected(fileInput.files?.[0]));
   cameraInput.addEventListener('change', () => handleFileSelected(cameraInput.files?.[0]));
+
+  textInput.addEventListener('input', syncTextInputHeight);
+  textInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleTextSubmitted(textInput.value);
+    }
+  });
+  scannerForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    handleTextSubmitted(textInput.value);
+  });
 
   // Drag & drop en todo el panel Escáner
   scannerView.addEventListener('dragover', (e) => {
@@ -484,19 +675,29 @@ export function initScannerUI() {
     if (file) handleFileSelected(file);
   });
 
-  // Pegar captura con Ctrl + V cuando el panel IA está abierto en la pestaña Escáner
+  // Pegar captura (imagen) o texto (si no está escribiendo en el input) con Ctrl + V
   document.addEventListener('paste', (e) => {
     if (activeTab !== 'scanner' || aiPanel.classList.contains('hidden')) return;
     const items = e.clipboardData?.items;
-    if (!items) return;
-    for (const item of items) {
-      if (item.type && item.type.startsWith('image/')) {
-        const file = item.getAsFile();
-        if (file) {
-          e.preventDefault();
-          handleFileSelected(file);
-          break;
+    if (items) {
+      for (const item of items) {
+        if (item.type && item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            e.preventDefault();
+            handleFileSelected(file);
+            return;
+          }
         }
+      }
+    }
+    if (document.activeElement !== textInput) {
+      const pastedText = e.clipboardData?.getData('text/plain');
+      if (pastedText && pastedText.trim()) {
+        e.preventDefault();
+        textInput.value = pastedText.trim();
+        syncTextInputHeight();
+        textInput.focus();
       }
     }
   });
