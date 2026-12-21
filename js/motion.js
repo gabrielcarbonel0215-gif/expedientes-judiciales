@@ -3,7 +3,7 @@
  * Anima exclusivamente transform, opacity y clip-path para mantener 60fps estables en GPU.
  */
 
-import { initScannerUI } from './scanner.js?v=20261221-1';
+import { initScannerUI } from './scanner.js?v=20261221-2';
 
 let lenisInstance = null;
 let initialized = false;
@@ -13,7 +13,7 @@ function ensureScannerStylesheet() {
   if (document.querySelector('link[data-scanner-css]')) return;
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = 'scanner.css?v=20261221-1';
+  link.href = 'scanner.css?v=20261221-2';
   link.dataset.scannerCss = '1';
   document.head.appendChild(link);
 }
