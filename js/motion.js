@@ -3,8 +3,20 @@
  * Anima exclusivamente transform, opacity y clip-path para mantener 60fps estables en GPU.
  */
 
+import { initScannerUI } from './scanner.js?v=20261221-1';
+
 let lenisInstance = null;
 let initialized = false;
+
+function ensureScannerStylesheet() {
+  if (typeof document === 'undefined') return;
+  if (document.querySelector('link[data-scanner-css]')) return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = 'scanner.css?v=20261221-1';
+  link.dataset.scannerCss = '1';
+  document.head.appendChild(link);
+}
 
 export function setThemeColor(hexColor) {
   const meta = document.getElementById('metaThemeColor');
@@ -16,6 +28,13 @@ export function setThemeColor(hexColor) {
 export function initMotionEngine() {
   if (initialized) return;
   initialized = true;
+
+  ensureScannerStylesheet();
+  try {
+    initScannerUI();
+  } catch (err) {
+    console.warn('No se pudo inicializar el escáner IA:', err);
+  }
 
   const gsap = window.gsap;
   const ScrollTrigger = window.ScrollTrigger;
@@ -61,7 +80,7 @@ function initTactileFeedback() {
   if (!gsap) return;
 
   const SELECTOR =
-    '.persona-card, .btn-primary, .btn-secondary, .sidebar-item, .mobile-nav-btn, .ai-quick-btn, .ai-fab, .btn-welcome-edit';
+    '.persona-card, .btn-primary, .btn-secondary, .sidebar-item, .mobile-nav-btn, .ai-quick-btn, .ai-fab, .btn-welcome-edit, .ai-tab-btn, .ai-scanner-btn';
 
   let activeEl = null;
 
