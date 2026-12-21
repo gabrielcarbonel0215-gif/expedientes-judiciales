@@ -85,32 +85,29 @@ function isEditorModeActive() {
 
 export function initScannerUI() {
   const aiPanel = document.getElementById('aiPanel');
-  const header = aiPanel?.querySelector('.ai-panel-header');
-  const headerActions = header?.querySelector('.ai-panel-header-actions');
   const aiMessages = document.getElementById('aiMessages');
   const aiComposerWrap = aiPanel?.querySelector('.ai-composer-wrap');
   const btnAiClear = document.getElementById('btnAiClear');
 
-  if (!aiPanel || !header || !aiMessages || !aiComposerWrap) return;
+  if (!aiPanel || !aiMessages || !aiComposerWrap) return;
   if (document.getElementById('aiScannerView')) return;
 
-  // Insertar pestañas Chat | Escáner al inicio de .ai-panel-header
-  header.classList.add('has-ai-tabs');
-  const tabsEl = document.createElement('div');
-  tabsEl.className = 'ai-tabs';
-  tabsEl.setAttribute('role', 'tablist');
-  tabsEl.setAttribute('aria-label', 'Modo del asistente IA');
-  tabsEl.innerHTML = `
-    <button type="button" class="ai-tab-btn active" id="aiTabChat" role="tab" aria-selected="true" aria-controls="aiMessages">
-      <span class="material-symbols-outlined" aria-hidden="true">chat</span>
-      <span>Chat</span>
-    </button>
-    <button type="button" class="ai-tab-btn" id="aiTabScanner" role="tab" aria-selected="false" aria-controls="aiScannerView">
-      <span class="material-symbols-outlined" aria-hidden="true">document_scanner</span>
-      <span>Escáner</span>
-    </button>
+  // Insertar fila centrada de pestañas Chat | Escáner justo debajo del encabezado
+  const tabsRow = document.createElement('div');
+  tabsRow.className = 'ai-tabs-row';
+  tabsRow.innerHTML = `
+    <div class="ai-tabs" role="tablist" aria-label="Modo del asistente IA">
+      <button type="button" class="ai-tab-btn active" id="aiTabChat" role="tab" aria-selected="true" aria-controls="aiMessages">
+        <span class="material-symbols-outlined" aria-hidden="true">chat</span>
+        <span>Chat</span>
+      </button>
+      <button type="button" class="ai-tab-btn" id="aiTabScanner" role="tab" aria-selected="false" aria-controls="aiScannerView">
+        <span class="material-symbols-outlined" aria-hidden="true">document_scanner</span>
+        <span>Escáner</span>
+      </button>
+    </div>
   `;
-  header.insertBefore(tabsEl, headerActions || null);
+  aiPanel.insertBefore(tabsRow, aiMessages);
 
   // Crear vista de Escáner
   const scannerView = document.createElement('div');
