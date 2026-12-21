@@ -3,19 +3,54 @@
  * Anima exclusivamente transform, opacity y clip-path para mantener 60fps estables en GPU.
  */
 
-import { initScannerUI } from './scanner.js?v=20261221-5';
+import { initScannerUI } from './scanner.js?v=20261221-6';
 
 let lenisInstance = null;
 let initialized = false;
+let modalObserver = null;
 
 function ensureScannerStylesheet() {
   if (typeof document === 'undefined') return;
   if (document.querySelector('link[data-scanner-css]')) return;
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = 'scanner.css?v=20261221-5';
+  link.href = 'scanner.css?v=20261221-6';
   link.dataset.scannerCss = '1';
   document.head.appendChild(link);
+}
+
+function isAnyModalOpen() {
+  return Boolean(
+    document.querySelector(
+      '.wide-modal:not(.hidden), .mini-modal:not(.hidden), .backdrop:not(.hidden)'
+    )
+  );
+}
+
+function syncBackgroundScrollLock() {
+  const locked = isAnyModalOpen();
+  document.documentElement.classList.toggle('modal-scroll-locked', locked);
+  document.body.classList.toggle('modal-scroll-locked', locked);
+  if (lenisInstance) {
+    if (locked) {
+      lenisInstance.stop();
+    } else {
+      lenisInstance.start();
+    }
+  }
+}
+
+function initModalScrollLockObserver() {
+  if (modalObserver || typeof MutationObserver === 'undefined') return;
+  modalObserver = new MutationObserver(() => {
+    syncBackgroundScrollLock();
+  });
+  document
+    .querySelectorAll('.wide-modal, .mini-modal, .backdrop')
+    .forEach((el) => {
+      modalObserver.observe(el, { attributes: true, attributeFilter: ['class'] });
+    });
+  syncBackgroundScrollLock();
 }
 
 export function setThemeColor(hexColor) {
@@ -58,7 +93,9 @@ export function initMotionEngine() {
         Boolean(
           node &&
             node.closest &&
-            node.closest('#aiPanel, .ai-panel, #aiMessages, #aiScannerThread, [data-lenis-prevent]')
+            node.closest(
+              '#aiPanel, .ai-panel, #aiMessages, #aiScannerThread, .wide-modal, .wide-modal-body, .mini-modal, .mini-modal-body, .backdrop, [role="dialog"], [data-lenis-prevent]'
+            )
         )
     });
 
@@ -77,6 +114,7 @@ export function initMotionEngine() {
     }
   }
 
+  initModalScrollLockObserver();
   initTactileFeedback();
   initWorkspaceScrollChoreography();
 }
