@@ -1,11 +1,10 @@
 /**
- * Motor de Motion Graphics (GSAP + ScrollTrigger + Lenis) y feedback táctil Android.
- * Anima exclusivamente transform, opacity y clip-path para mantener 60fps estables en GPU.
+ * Motor de Motion Graphics (GSAP + ScrollTrigger) y feedback táctil Android.
+ * Usa scroll nativo del navegador para no bloquear modales ni paneles de chat/escáner.
  */
 
-import { initScannerUI } from './scanner.js?v=20261221-6';
+import { initScannerUI } from './scanner.js?v=20261221-7';
 
-let lenisInstance = null;
 let initialized = false;
 let modalObserver = null;
 
@@ -14,7 +13,7 @@ function ensureScannerStylesheet() {
   if (document.querySelector('link[data-scanner-css]')) return;
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = 'scanner.css?v=20261221-6';
+  link.href = 'scanner.css?v=20261221-7';
   link.dataset.scannerCss = '1';
   document.head.appendChild(link);
 }
@@ -31,13 +30,6 @@ function syncBackgroundScrollLock() {
   const locked = isAnyModalOpen();
   document.documentElement.classList.toggle('modal-scroll-locked', locked);
   document.body.classList.toggle('modal-scroll-locked', locked);
-  if (lenisInstance) {
-    if (locked) {
-      lenisInstance.stop();
-    } else {
-      lenisInstance.start();
-    }
-  }
 }
 
 function initModalScrollLockObserver() {
@@ -64,6 +56,9 @@ export function initMotionEngine() {
   if (initialized) return;
   initialized = true;
 
+  // Asegurar que no quede ninguna clase de Lenis bloqueando el scroll nativo
+  document.documentElement.classList.remove('lenis', 'lenis-smooth', 'lenis-scrolling', 'lenis-stopped');
+
   ensureScannerStylesheet();
   try {
     initScannerUI();
@@ -73,45 +68,9 @@ export function initMotionEngine() {
 
   const gsap = window.gsap;
   const ScrollTrigger = window.ScrollTrigger;
-  const Lenis = window.Lenis;
 
   if (gsap && ScrollTrigger) {
     gsap.registerPlugin(ScrollTrigger);
-  }
-
-  const prefersReduced =
-    typeof window !== 'undefined' &&
-    window.matchMedia &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  if (Lenis && !prefersReduced) {
-    lenisInstance = new Lenis({
-      lerp: 0.1,
-      smoothWheel: true,
-      syncTouch: false,
-      prevent: (node) =>
-        Boolean(
-          node &&
-            node.closest &&
-            node.closest(
-              '#aiPanel, .ai-panel, #aiMessages, #aiScannerThread, .wide-modal, .wide-modal-body, .mini-modal, .mini-modal-body, .backdrop, [role="dialog"], [data-lenis-prevent]'
-            )
-        )
-    });
-
-    if (gsap && ScrollTrigger) {
-      lenisInstance.on('scroll', ScrollTrigger.update);
-      gsap.ticker.add((time) => {
-        lenisInstance.raf(time * 1000);
-      });
-      gsap.ticker.lagSmoothing(0);
-    } else {
-      const raf = (time) => {
-        lenisInstance.raf(time);
-        requestAnimationFrame(raf);
-      };
-      requestAnimationFrame(raf);
-    }
   }
 
   initModalScrollLockObserver();
@@ -247,11 +206,7 @@ export function playWelcomeChoreography() {
 
 export function playWorkspaceReveal() {
   setThemeColor('#FFFFFF');
-  if (lenisInstance) {
-    lenisInstance.scrollTo(0, { immediate: true });
-  } else {
-    window.scrollTo(0, 0);
-  }
+  window.scrollTo(0, 0);
 
   const gsap = window.gsap;
   const ScrollTrigger = window.ScrollTrigger;
