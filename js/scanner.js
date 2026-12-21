@@ -83,7 +83,7 @@ function isEditorModeActive() {
   return btnModeEdit.classList.contains('active') || btnModeEdit.getAttribute('aria-selected') === 'true';
 }
 
-function initScannerUI() {
+export function initScannerUI() {
   const aiPanel = document.getElementById('aiPanel');
   const header = aiPanel?.querySelector('.ai-panel-header');
   const headerActions = header?.querySelector('.ai-panel-header-actions');
@@ -351,7 +351,6 @@ function initScannerUI() {
     const btnNew = document.getElementById('btnNewExpediente');
     if (!modal) return;
 
-    // Si el modal no está abierto, abrir uno nuevo usando la lógica propia de la app
     const needsOpen = modal.classList.contains('hidden');
     if (needsOpen) {
       if (!btnNew) {
@@ -361,7 +360,6 @@ function initScannerUI() {
       btnNew.click();
     }
 
-    // Cerrar el panel IA para dejar visible el modal
     const btnAiClose = document.getElementById('btnAiClose');
     if (btnAiClose && !aiPanel.classList.contains('hidden')) {
       btnAiClose.click();
@@ -395,7 +393,6 @@ function initScannerUI() {
         filledCount++;
       }
 
-      // Especialidad: aplicar después de los eventos input para respetar o refinar la detección
       const espEl = document.getElementById('field_especialidad');
       if (espEl && data.especialidad) {
         const hasOpt = Array.from(espEl.options).some((opt) => opt.value === data.especialidad);
@@ -407,7 +404,6 @@ function initScannerUI() {
         }
       }
 
-      // Notas: combinar sin borrar texto existente si el usuario ya tenía notas
       const notasEl = document.getElementById('field_notas');
       const incomingNotas = String(data.notas || '').trim();
       if (notasEl && incomingNotas) {
@@ -431,7 +427,6 @@ function initScannerUI() {
         }
       }
 
-      // Enfocar el número de expediente para facilitar verificación inmediata
       const expEl = document.getElementById('field_expediente');
       if (expEl) expEl.focus();
     }, 50);
@@ -448,7 +443,6 @@ function initScannerUI() {
   btnAnalyze.addEventListener('click', runExtraction);
   btnApply.addEventListener('click', () => applyExtractedToModal(lastExtracted));
 
-  // Drag & drop
   dropzone.addEventListener('dragover', (e) => {
     e.preventDefault();
     dropzone.classList.add('drag-over');
@@ -463,7 +457,6 @@ function initScannerUI() {
     if (file) handleFileSelected(file);
   });
 
-  // Pegar captura con Ctrl + V cuando el panel IA está abierto en la pestaña Escáner
   document.addEventListener('paste', (e) => {
     if (activeTab !== 'scanner' || aiPanel.classList.contains('hidden')) return;
     const items = e.clipboardData?.items;
@@ -480,7 +473,6 @@ function initScannerUI() {
     }
   });
 
-  // Limpiar resaltados al cerrar/cancelar el modal
   const expModal = document.getElementById('expedienteModal');
   if (expModal) {
     const observer = new MutationObserver(() => {
@@ -490,10 +482,4 @@ function initScannerUI() {
     });
     observer.observe(expModal, { attributes: true, attributeFilter: ['class'] });
   }
-}
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initScannerUI);
-} else {
-  initScannerUI();
 }
