@@ -90,6 +90,10 @@ export function initScannerUI() {
   if (!aiPanel || !aiMessages || !aiComposerWrap) return;
   if (document.getElementById('aiScannerView')) return;
 
+  // Permitir scroll nativo dentro del panel IA (evita que Lenis intercepte la rueda/gesto)
+  aiPanel.setAttribute('data-lenis-prevent', '');
+  aiMessages.setAttribute('data-lenis-prevent', '');
+
   // Fila centrada de pestañas Chat | Escáner justo debajo del encabezado
   const tabsRow = document.createElement('div');
   tabsRow.className = 'ai-tabs-row';
@@ -117,7 +121,7 @@ export function initScannerUI() {
     <input type="file" id="aiScannerFileInput" accept="image/*" hidden />
     <input type="file" id="aiScannerCameraInput" accept="image/*" capture="environment" hidden />
 
-    <div class="ai-scanner-thread" id="aiScannerThread" aria-live="polite">
+    <div class="ai-scanner-thread" id="aiScannerThread" data-lenis-prevent aria-live="polite">
       <div class="scan-msg scan-msg-bot">
         <div class="scan-bubble">
           Envía una foto o captura de la resolución judicial y extraeré los datos para que elijas <strong>Confirmar</strong> o <strong>Descartar</strong>.
