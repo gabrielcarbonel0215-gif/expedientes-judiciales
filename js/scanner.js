@@ -3,8 +3,6 @@ const MAX_IMAGE_DIM = 1600;
 const JPEG_QUALITY = 0.84;
 
 let activeTab = 'chat';
-let selectedImage = null; // { base64, mimeType, dataUrl, fileName }
-let lastExtracted = null;
 let isScanning = false;
 
 function escapeHtml(text) {
@@ -30,7 +28,7 @@ function getWorkerExtractUrl() {
 function compressImageFile(file) {
   return new Promise((resolve, reject) => {
     if (!file || !file.type.startsWith('image/')) {
-      reject(new Error('Selecciona un archivo de imagen válido (JPG, PNG o WEBP).'));
+      reject(new Error('Selecciona una imagen válida (JPG, PNG o WEBP).'));
       return;
     }
     const reader = new FileReader();
@@ -92,7 +90,7 @@ export function initScannerUI() {
   if (!aiPanel || !aiMessages || !aiComposerWrap) return;
   if (document.getElementById('aiScannerView')) return;
 
-  // Insertar fila centrada de pestañas Chat | Escáner justo debajo del encabezado
+  // Fila centrada de pestañas Chat | Escáner justo debajo del encabezado
   const tabsRow = document.createElement('div');
   tabsRow.className = 'ai-tabs-row';
   tabsRow.innerHTML = `
@@ -109,7 +107,7 @@ export function initScannerUI() {
   `;
   aiPanel.insertBefore(tabsRow, aiMessages);
 
-  // Crear vista de Escáner
+  // Vista de Escáner en formato chat
   const scannerView = document.createElement('div');
   scannerView.id = 'aiScannerView';
   scannerView.className = 'ai-scanner-view hidden';
@@ -119,202 +117,83 @@ export function initScannerUI() {
     <input type="file" id="aiScannerFileInput" accept="image/*" hidden />
     <input type="file" id="aiScannerCameraInput" accept="image/*" capture="environment" hidden />
 
-    <div class="ai-scanner-dropzone" id="aiScannerDropzone">
-      <div class="ai-scanner-icon-circle" aria-hidden="true">
-        <span class="material-symbols-outlined">document_scanner</span>
-      </div>
-      <p class="ai-scanner-title">Escanear resolución judicial</p>
-      <p class="ai-scanner-hint">Sube una foto, usa la cámara o pega una captura (Ctrl + V) para autocompletar el formulario.</p>
-      <div class="ai-scanner-actions-row">
-        <button type="button" class="ai-scanner-btn ai-scanner-btn-primary" id="btnScannerCamera">
-          <span class="material-symbols-outlined" aria-hidden="true">photo_camera</span>
-          <span>Tomar foto</span>
-        </button>
-        <button type="button" class="ai-scanner-btn" id="btnScannerUpload">
-          <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
-          <span>Subir imagen</span>
-        </button>
+    <div class="ai-scanner-thread" id="aiScannerThread" aria-live="polite">
+      <div class="scan-msg scan-msg-bot">
+        <div class="scan-bubble">
+          Envía una foto o captura de la resolución judicial y extraeré los datos para que elijas <strong>Confirmar</strong> o <strong>Descartar</strong>.
+        </div>
       </div>
     </div>
 
-    <div class="ai-scanner-preview-card hidden" id="aiScannerPreviewCard">
-      <div class="ai-scanner-preview-wrap">
-        <img id="aiScannerPreviewImg" class="ai-scanner-preview-img" alt="Vista previa de la resolución" />
-      </div>
-      <div class="ai-scanner-preview-footer">
-        <button type="button" class="ai-scanner-btn ai-scanner-btn-ghost" id="btnScannerReset">
-          <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
-          <span>Cambiar foto</span>
-        </button>
-        <button type="button" class="ai-scanner-btn ai-scanner-btn-primary" id="btnScannerAnalyze">
-          <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
-          <span>Leer resolución</span>
-        </button>
-      </div>
-    </div>
-
-    <div class="ai-scanner-status hidden" id="aiScannerStatus" aria-live="polite"></div>
-
-    <div class="ai-scanner-result-card hidden" id="aiScannerResultCard">
-      <div class="ai-scanner-result-header">
-        <p class="ai-scanner-result-title">
-          <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
-          <span>Datos detectados</span>
-        </p>
-      </div>
-      <dl class="ai-scanner-result-list" id="aiScannerResultList"></dl>
-      <div class="ai-scanner-apply-bar">
-        <button type="button" class="ai-scanner-btn ai-scanner-btn-primary" id="btnScannerApply">
-          <span class="material-symbols-outlined" aria-hidden="true">edit_note</span>
-          <span>Llenar formulario</span>
-        </button>
+    <div class="ai-scanner-composer">
+      <div class="ai-scanner-composer-bar">
+        <span class="ai-scanner-composer-hint">Foto o Ctrl + V</span>
+        <div class="ai-scanner-composer-actions">
+          <button type="button" class="ai-scanner-pill-btn" id="btnScannerUpload" title="Subir imagen">
+            <span class="material-symbols-outlined" aria-hidden="true">image</span>
+            <span>Subir</span>
+          </button>
+          <button type="button" class="ai-scanner-pill-btn ai-scanner-pill-btn-primary" id="btnScannerCamera" title="Tomar foto">
+            <span class="material-symbols-outlined" aria-hidden="true">photo_camera</span>
+            <span>Foto</span>
+          </button>
+        </div>
       </div>
     </div>
-
-    <p class="ai-scanner-footnote">Revisa y corrige los campos antes de guardar. El Juez y litisconsortes adicionales se añaden en Notas.</p>
   `;
   aiPanel.appendChild(scannerView);
 
   const tabChat = document.getElementById('aiTabChat');
   const tabScanner = document.getElementById('aiTabScanner');
+  const thread = document.getElementById('aiScannerThread');
   const fileInput = document.getElementById('aiScannerFileInput');
   const cameraInput = document.getElementById('aiScannerCameraInput');
-  const dropzone = document.getElementById('aiScannerDropzone');
   const btnCamera = document.getElementById('btnScannerCamera');
   const btnUpload = document.getElementById('btnScannerUpload');
-  const previewCard = document.getElementById('aiScannerPreviewCard');
-  const previewImg = document.getElementById('aiScannerPreviewImg');
-  const btnReset = document.getElementById('btnScannerReset');
-  const btnAnalyze = document.getElementById('btnScannerAnalyze');
-  const statusEl = document.getElementById('aiScannerStatus');
-  const resultCard = document.getElementById('aiScannerResultCard');
-  const resultList = document.getElementById('aiScannerResultList');
-  const btnApply = document.getElementById('btnScannerApply');
 
-  function setStatus(type, message) {
-    if (!message) {
-      statusEl.className = 'ai-scanner-status hidden';
-      statusEl.innerHTML = '';
-      return;
-    }
-    statusEl.className = `ai-scanner-status ${type}`;
-    if (type === 'loading') {
-      statusEl.innerHTML = `<span class="ai-scanner-spinner" aria-hidden="true"></span><span>${escapeHtml(message)}</span>`;
-    } else {
-      const icon = type === 'error' ? 'error' : 'info';
-      statusEl.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">${icon}</span><span>${escapeHtml(message)}</span>`;
-    }
+  function scrollThreadToBottom() {
+    thread.scrollTop = thread.scrollHeight;
   }
 
-  function switchTab(nextTab) {
-    activeTab = nextTab === 'scanner' ? 'scanner' : 'chat';
-    const isScanner = activeTab === 'scanner';
-
-    tabChat.classList.toggle('active', !isScanner);
-    tabChat.setAttribute('aria-selected', String(!isScanner));
-    tabScanner.classList.toggle('active', isScanner);
-    tabScanner.setAttribute('aria-selected', String(isScanner));
-
-    aiMessages.classList.toggle('hidden', isScanner);
-    aiComposerWrap.classList.toggle('hidden', isScanner);
-    scannerView.classList.toggle('hidden', !isScanner);
-    if (btnAiClear) {
-      btnAiClear.classList.toggle('hidden', isScanner);
-    }
+  function appendBotMessage(text, extraClass = '') {
+    const wrap = document.createElement('div');
+    wrap.className = 'scan-msg scan-msg-bot';
+    const bubble = document.createElement('div');
+    bubble.className = `scan-bubble${extraClass ? ` ${extraClass}` : ''}`;
+    bubble.textContent = text;
+    wrap.appendChild(bubble);
+    thread.appendChild(wrap);
+    scrollThreadToBottom();
+    return wrap;
   }
 
-  function resetScanner() {
-    selectedImage = null;
-    lastExtracted = null;
-    isScanning = false;
-    previewImg.removeAttribute('src');
-    previewCard.classList.add('hidden');
-    resultCard.classList.add('hidden');
-    dropzone.classList.remove('hidden');
-    setStatus('', '');
-    fileInput.value = '';
-    cameraInput.value = '';
-    btnAnalyze.disabled = false;
+  function appendUserImageBubble(dataUrl) {
+    const wrap = document.createElement('div');
+    wrap.className = 'scan-msg scan-msg-user';
+    wrap.innerHTML = `
+      <div class="scan-bubble">
+        <img src="${escapeHtml(dataUrl)}" alt="Resolución enviada" class="scan-photo-thumb" />
+      </div>
+    `;
+    thread.appendChild(wrap);
+    scrollThreadToBottom();
+    return wrap;
   }
 
-  async function handleFileSelected(file) {
-    if (!file) return;
-    setStatus('loading', 'Preparando imagen...');
-    resultCard.classList.add('hidden');
-    lastExtracted = null;
-    try {
-      selectedImage = await compressImageFile(file);
-      previewImg.src = selectedImage.dataUrl;
-      dropzone.classList.add('hidden');
-      previewCard.classList.remove('hidden');
-      setStatus('', '');
-    } catch (err) {
-      setStatus('error', err?.message || 'No se pudo cargar la imagen.');
-    }
-  }
-
-  function renderExtractedPreview(data) {
-    const rows = [
-      ['Expediente', data.expediente],
-      ['Especialidad', data.especialidad],
-      ['Materia', data.materia],
-      ['Juzgado / Sala', data.juzgado_sala],
-      ['Especialista', data.especialista_legal],
-      ['Demandante', data.demandante],
-      ['Demandado', data.demandado],
-      ['Última Res.', data.ultima_resolucion],
-      ['Fecha', data.fecha_ultima],
-      ['Notas (IA)', data.notas]
-    ].filter(([, val]) => String(val || '').trim().length > 0);
-
-    if (!rows.length) {
-      setStatus('warning', 'No se detectaron datos legibles. Intenta tomar la foto más cerca y con buena luz.');
-      resultCard.classList.add('hidden');
-      return;
-    }
-
-    resultList.innerHTML = rows
-      .map(
-        ([label, val]) => `
-        <div class="ai-scanner-result-row">
-          <dt>${escapeHtml(label)}</dt>
-          <dd>${escapeHtml(val)}</dd>
-        </div>
-      `
-      )
-      .join('');
-    resultCard.classList.remove('hidden');
-  }
-
-  async function runExtraction() {
-    if (!selectedImage || isScanning) return;
-    isScanning = true;
-    btnAnalyze.disabled = true;
-    resultCard.classList.add('hidden');
-    setStatus('loading', 'Leyendo resolución con IA...');
-
-    try {
-      const res = await fetch(getWorkerExtractUrl(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json; charset=utf-8' },
-        body: JSON.stringify({
-          imageBase64: selectedImage.base64,
-          mimeType: selectedImage.mimeType
-        })
-      });
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.ok) {
-        throw new Error(json?.error || `No se pudo analizar la imagen (HTTP ${res.status}).`);
-      }
-      lastExtracted = json.data || {};
-      setStatus('', '');
-      renderExtractedPreview(lastExtracted);
-    } catch (err) {
-      setStatus('error', err?.message || 'Error al analizar la resolución.');
-    } finally {
-      isScanning = false;
-      btnAnalyze.disabled = false;
-    }
+  function appendThinkingBubble(text = 'Leyendo resolución...') {
+    const wrap = document.createElement('div');
+    wrap.className = 'scan-msg scan-msg-bot';
+    wrap.innerHTML = `
+      <div class="scan-bubble">
+        <span class="scan-thinking">
+          <span class="scan-spinner" aria-hidden="true"></span>
+          <span>${escapeHtml(text)}</span>
+        </span>
+      </div>
+    `;
+    thread.appendChild(wrap);
+    scrollThreadToBottom();
+    return wrap;
   }
 
   function clearAutofillHighlights() {
@@ -337,22 +216,20 @@ export function initScannerUI() {
   }
 
   function applyExtractedToModal(data) {
-    if (!data) return;
-
     if (!isEditorModeActive()) {
-      setStatus('warning', 'Cambia a Modo Editor para poder llenar y guardar un expediente.');
-      return;
+      appendBotMessage('Cambia a Modo Editor para poder ingresar este expediente en la relación.', 'scan-bubble-error');
+      return false;
     }
 
     const modal = document.getElementById('expedienteModal');
     const btnNew = document.getElementById('btnNewExpediente');
-    if (!modal) return;
+    if (!modal) return false;
 
     const needsOpen = modal.classList.contains('hidden');
     if (needsOpen) {
       if (!btnNew) {
-        setStatus('warning', 'Entra a un perfil primero para abrir el formulario.');
-        return;
+        appendBotMessage('Entra a un perfil primero para abrir el formulario.', 'scan-bubble-error');
+        return false;
       }
       btnNew.click();
     }
@@ -401,16 +278,6 @@ export function initScannerUI() {
         }
       }
 
-      const notasEl = document.getElementById('field_notas');
-      const incomingNotas = String(data.notas || '').trim();
-      if (notasEl && incomingNotas) {
-        const current = notasEl.value.trim();
-        notasEl.value = current ? `${current}\n${incomingNotas}` : incomingNotas;
-        notasEl.dispatchEvent(new Event('input', { bubbles: true }));
-        markFieldAutofilled(notasEl);
-        filledCount++;
-      }
-
       if (filledCount > 0) {
         const body = modal.querySelector('.wide-modal-body');
         if (body) {
@@ -418,7 +285,7 @@ export function initScannerUI() {
           banner.className = 'autofill-banner';
           banner.innerHTML = `
             <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
-            <span>Datos autocompletados desde la foto (${filledCount} campos resaltados). Revisa y corrige antes de guardar.</span>
+            <span>Datos autocompletados (${filledCount} campos resaltados). Revisa y corrige antes de guardar.</span>
           `;
           body.insertBefore(banner, body.firstChild);
         }
@@ -427,6 +294,143 @@ export function initScannerUI() {
       const expEl = document.getElementById('field_expediente');
       if (expEl) expEl.focus();
     }, 50);
+
+    return true;
+  }
+
+  function appendResultBubble(data, userBubble) {
+    // Sin campo Notas en la tarjeta de revisión
+    const rows = [
+      ['Expediente', data.expediente],
+      ['Especialidad', data.especialidad],
+      ['Materia', data.materia],
+      ['Juzgado / Sala', data.juzgado_sala],
+      ['Especialista', data.especialista_legal],
+      ['Demandante', data.demandante],
+      ['Demandado', data.demandado],
+      ['Última Res.', data.ultima_resolucion],
+      ['Fecha', data.fecha_ultima]
+    ].filter(([, val]) => String(val || '').trim().length > 0);
+
+    if (!rows.length) {
+      appendBotMessage('No encontré datos legibles en esa foto. Intenta acercarla más o con mejor iluminación.', 'scan-bubble-error');
+      return;
+    }
+
+    const wrap = document.createElement('div');
+    wrap.className = 'scan-msg scan-msg-bot';
+    wrap.innerHTML = `
+      <div class="scan-bubble scan-result-bubble">
+        <div class="scan-result-header">
+          <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+          <span>Datos detectados</span>
+        </div>
+        <dl class="scan-result-list">
+          ${rows
+            .map(
+              ([label, val]) => `
+              <div class="scan-result-row">
+                <dt>${escapeHtml(label)}</dt>
+                <dd>${escapeHtml(val)}</dd>
+              </div>
+            `
+            )
+            .join('')}
+        </dl>
+        <div class="scan-decision-bar">
+          <button type="button" class="scan-action-btn scan-btn-discard">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            <span>Descartar</span>
+          </button>
+          <button type="button" class="scan-action-btn scan-btn-confirm">
+            <span class="material-symbols-outlined" aria-hidden="true">check</span>
+            <span>Confirmar</span>
+          </button>
+        </div>
+      </div>
+    `;
+
+    const btnConfirm = wrap.querySelector('.scan-btn-confirm');
+    const btnDiscard = wrap.querySelector('.scan-btn-discard');
+    const decisionBar = wrap.querySelector('.scan-decision-bar');
+
+    btnConfirm.addEventListener('click', () => {
+      const ok = applyExtractedToModal(data);
+      if (!ok) return;
+      decisionBar.remove();
+      appendBotMessage('Listo, pasé los datos al formulario para que los revises y guardes.', 'scan-bubble-muted');
+    });
+
+    btnDiscard.addEventListener('click', () => {
+      wrap.remove();
+      if (userBubble) userBubble.remove();
+      appendBotMessage('Descartado. Envía otra foto cuando quieras.', 'scan-bubble-muted');
+    });
+
+    thread.appendChild(wrap);
+    scrollThreadToBottom();
+  }
+
+  function switchTab(nextTab) {
+    activeTab = nextTab === 'scanner' ? 'scanner' : 'chat';
+    const isScanner = activeTab === 'scanner';
+
+    tabChat.classList.toggle('active', !isScanner);
+    tabChat.setAttribute('aria-selected', String(!isScanner));
+    tabScanner.classList.toggle('active', isScanner);
+    tabScanner.setAttribute('aria-selected', String(isScanner));
+
+    aiMessages.classList.toggle('hidden', isScanner);
+    aiComposerWrap.classList.toggle('hidden', isScanner);
+    scannerView.classList.toggle('hidden', !isScanner);
+    if (btnAiClear) {
+      btnAiClear.classList.toggle('hidden', isScanner);
+    }
+    if (isScanner) {
+      scrollThreadToBottom();
+    }
+  }
+
+  async function handleFileSelected(file) {
+    if (!file || isScanning) return;
+    isScanning = true;
+    btnCamera.disabled = true;
+    btnUpload.disabled = true;
+
+    let userBubble = null;
+    let thinkingBubble = null;
+
+    try {
+      const img = await compressImageFile(file);
+      userBubble = appendUserImageBubble(img.dataUrl);
+      thinkingBubble = appendThinkingBubble('Leyendo resolución...');
+
+      const res = await fetch(getWorkerExtractUrl(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+        body: JSON.stringify({
+          imageBase64: img.base64,
+          mimeType: img.mimeType
+        })
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) {
+        throw new Error(json?.error || `No se pudo analizar la imagen (HTTP ${res.status}).`);
+      }
+
+      thinkingBubble.remove();
+      thinkingBubble = null;
+      appendResultBubble(json.data || {}, userBubble);
+    } catch (err) {
+      if (thinkingBubble) thinkingBubble.remove();
+      appendBotMessage(err?.message || 'Error al analizar la resolución.', 'scan-bubble-error');
+    } finally {
+      isScanning = false;
+      btnCamera.disabled = false;
+      btnUpload.disabled = false;
+      fileInput.value = '';
+      cameraInput.value = '';
+    }
   }
 
   tabChat.addEventListener('click', () => switchTab('chat'));
@@ -436,24 +440,23 @@ export function initScannerUI() {
   btnUpload.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', () => handleFileSelected(fileInput.files?.[0]));
   cameraInput.addEventListener('change', () => handleFileSelected(cameraInput.files?.[0]));
-  btnReset.addEventListener('click', resetScanner);
-  btnAnalyze.addEventListener('click', runExtraction);
-  btnApply.addEventListener('click', () => applyExtractedToModal(lastExtracted));
 
-  dropzone.addEventListener('dragover', (e) => {
+  // Drag & drop en todo el panel Escáner
+  scannerView.addEventListener('dragover', (e) => {
     e.preventDefault();
-    dropzone.classList.add('drag-over');
+    scannerView.classList.add('drag-over');
   });
-  dropzone.addEventListener('dragleave', () => {
-    dropzone.classList.remove('drag-over');
+  scannerView.addEventListener('dragleave', () => {
+    scannerView.classList.remove('drag-over');
   });
-  dropzone.addEventListener('drop', (e) => {
+  scannerView.addEventListener('drop', (e) => {
     e.preventDefault();
-    dropzone.classList.remove('drag-over');
+    scannerView.classList.remove('drag-over');
     const file = e.dataTransfer?.files?.[0];
     if (file) handleFileSelected(file);
   });
 
+  // Pegar captura con Ctrl + V cuando el panel IA está abierto en la pestaña Escáner
   document.addEventListener('paste', (e) => {
     if (activeTab !== 'scanner' || aiPanel.classList.contains('hidden')) return;
     const items = e.clipboardData?.items;
