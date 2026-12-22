@@ -3,7 +3,7 @@
  * Usa scroll nativo del navegador para no bloquear modales ni paneles de chat/escáner.
  */
 
-import { initScannerUI } from './scanner.js?v=20261221-8';
+import { initScannerUI } from './scanner.js?v=20261222-1';
 
 let initialized = false;
 let modalObserver = null;
@@ -13,7 +13,7 @@ function ensureScannerStylesheet() {
   if (document.querySelector('link[data-scanner-css]')) return;
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = 'scanner.css?v=20261221-8';
+  link.href = 'scanner.css?v=20261222-1';
   link.dataset.scannerCss = '1';
   document.head.appendChild(link);
 }
