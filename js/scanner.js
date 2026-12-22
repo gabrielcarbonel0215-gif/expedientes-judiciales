@@ -1,4 +1,5 @@
 const WORKER_EXTRACT_URL = 'https://expedientes-judiciales-api.savialex.workers.dev/api/ai/extract-expediente';
+const SCANNER_ENGINE_KEY = 'expedientes_scanner_engine';
 const MAX_IMAGE_DIM = 1600;
 const JPEG_QUALITY = 0.84;
 
@@ -14,6 +15,61 @@ const ALLOWED_ESPECIALIDADES = [
 
 let activeTab = 'chat';
 let isScanning = false;
+
+function getSelectedEngine() {
+  try {
+    const val = localStorage.getItem(SCANNER_ENGINE_KEY);
+    return val === 'ocr_space' ? 'ocr_space' : 'gemini';
+  } catch {
+    return 'gemini';
+  }
+}
+
+function setSelectedEngine(engine) {
+  const clean = engine === 'ocr_space' ? 'ocr_space' : 'gemini';
+  try {
+    localStorage.setItem(SCANNER_ENGINE_KEY, clean);
+  } catch {
+    // ignore storage errors
+  }
+  return clean;
+}
+
+function initAdminEngineToggle() {
+  const adminModal = document.getElementById('adminPanelModal');
+  const body = adminModal?.querySelector('.mini-modal-body');
+  if (!body || document.getElementById('adminScannerEngineRow')) return;
+
+  const row = document.createElement('div');
+  row.id = 'adminScannerEngineRow';
+  row.className = 'admin-scanner-engine-row';
+  const current = getSelectedEngine();
+  row.innerHTML = `
+    <span class="admin-scanner-engine-label">Motor del Escáner de Fotos</span>
+    <p class="admin-scanner-engine-sub">Elige entre IA multimodal (Gemini) o lectura determinística SIJ (OCR.space).</p>
+    <div class="admin-engine-segmented" role="radiogroup" aria-label="Motor del Escáner">
+      <button type="button" class="admin-engine-btn ${current === 'gemini' ? 'active' : ''}" data-engine="gemini" role="radio" aria-checked="${current === 'gemini'}">
+        Gemini IA
+      </button>
+      <button type="button" class="admin-engine-btn ${current === 'ocr_space' ? 'active' : ''}" data-engine="ocr_space" role="radio" aria-checked="${current === 'ocr_space'}">
+        OCR.space (SIJ)
+      </button>
+    </div>
+  `;
+  body.appendChild(row);
+
+  const btns = row.querySelectorAll('.admin-engine-btn');
+  btns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = setSelectedEngine(btn.dataset.engine);
+      btns.forEach((b) => {
+        const isActive = b.dataset.engine === next;
+        b.classList.toggle('active', isActive);
+        b.setAttribute('aria-checked', String(isActive));
+      });
+    });
+  });
+}
 
 function escapeHtml(text) {
   return String(text ?? '')
@@ -51,7 +107,6 @@ function parseExpedienteText(rawText) {
   const text = String(rawText || '').trim();
   if (!text) return {};
 
-  // 1. Si pegaron un JSON directamente (por ej. desde un Gem o ChatGPT)
   const jsonMatch = text.match(/\{[\s\S]*\}/);
   if (jsonMatch && text.startsWith('{')) {
     try {
@@ -74,7 +129,6 @@ function parseExpedienteText(rawText) {
     }
   }
 
-  // 2. Parser por líneas (soporta formatos de Gemini Web/Gems, PJ, CEJ, Markdown con **)
   const result = {
     expediente: '',
     especialidad: '',
@@ -104,7 +158,6 @@ function parseExpedienteText(rawText) {
     const line = rawLine.replace(/^\s*[-*•]+\s*/, '').trim();
     if (!line) continue;
 
-    // Buscar separador ":" (puede estar dentro o después de **etiqueta**)
     const colonIdx = line.indexOf(':');
     if (colonIdx <= 0) continue;
 
@@ -133,7 +186,6 @@ function parseExpedienteText(rawText) {
     }
   }
 
-  // Fallback: detectar código de expediente judicial peruano o carpeta fiscal en el texto si faltó etiqueta
   if (!result.expediente) {
     const pjMatch = text.match(/\b\d{4,5}-\d{4}-\d+-\d{4}-[A-Z]{2}-[A-Z]{2}-\d{2}\b/i);
     if (pjMatch) {
@@ -159,7 +211,7 @@ function getWorkerExtractUrl() {
   return WORKER_EXTRACT_URL;
 }
 
-function compressImageFile(file) {
+function compressImageFile(file, rotationDeg = 0) {
   return new Promise((resolve, reject) => {
     if (!file || !file.type.startsWith('image/')) {
       reject(new Error('Selecciona una imagen válida (JPG, PNG o WEBP).'));
@@ -177,17 +229,22 @@ function compressImageFile(file) {
           width = Math.max(1, Math.round(width * ratio));
           height = Math.max(1, Math.round(height * ratio));
         }
+        const swapAxes = rotationDeg === 90 || rotationDeg === 270;
         const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
+        canvas.width = swapAxes ? height : width;
+        canvas.height = swapAxes ? width : height;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
           reject(new Error('El navegador no pudo preparar la imagen para el escáner.'));
           return;
         }
         ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(0, 0, width, height);
-        ctx.drawImage(img, 0, 0, width, height);
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.save();
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        ctx.rotate((rotationDeg * Math.PI) / 180);
+        ctx.drawImage(img, -width / 2, -height / 2, width, height);
+        ctx.restore();
 
         const dataUrl = canvas.toDataURL('image/jpeg', JPEG_QUALITY);
         const commaIdx = dataUrl.indexOf(',');
@@ -207,6 +264,12 @@ function compressImageFile(file) {
     };
     reader.readAsDataURL(file);
   });
+}
+
+function countCoreFields(data) {
+  return ['expediente', 'materia', 'demandante', 'demandado', 'ultima_resolucion'].filter(
+    (k) => Boolean(String(data?.[k] || '').trim())
+  ).length;
 }
 
 function isEditorModeActive() {
@@ -238,6 +301,8 @@ function isolateScroll(el) {
 }
 
 export function initScannerUI() {
+  initAdminEngineToggle();
+
   const aiPanel = document.getElementById('aiPanel');
   const aiMessages = document.getElementById('aiMessages');
   const aiComposerWrap = aiPanel?.querySelector('.ai-composer-wrap');
@@ -596,6 +661,23 @@ export function initScannerUI() {
     appendResultBubble(parsed, userBubble);
   }
 
+  async function callExtractApi(img, engine) {
+    const res = await fetch(getWorkerExtractUrl(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify({
+        imageBase64: img.base64,
+        mimeType: img.mimeType,
+        engine
+      })
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.ok) {
+      throw new Error(json?.error || `No se pudo analizar la imagen (HTTP ${res.status}).`);
+    }
+    return json;
+  }
+
   async function handleFileSelected(file) {
     if (!file || isScanning) return;
     isScanning = true;
@@ -605,28 +687,37 @@ export function initScannerUI() {
 
     let userBubble = null;
     let thinkingBubble = null;
+    const engine = getSelectedEngine();
 
     try {
-      const img = await compressImageFile(file);
+      const img = await compressImageFile(file, 0);
       userBubble = appendUserImageBubble(img.dataUrl);
-      thinkingBubble = appendThinkingBubble('Leyendo resolución...');
+      thinkingBubble = appendThinkingBubble(
+        engine === 'ocr_space' ? 'Leyendo resolución con OCR.space...' : 'Leyendo resolución con Gemini...'
+      );
 
-      const res = await fetch(getWorkerExtractUrl(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json; charset=utf-8' },
-        body: JSON.stringify({
-          imageBase64: img.base64,
-          mimeType: img.mimeType
-        })
-      });
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.ok) {
-        throw new Error(json?.error || `No se pudo analizar la imagen (HTTP ${res.status}).`);
+      let json = await callExtractApi(img, engine);
+      let bestData = json.data || {};
+
+      // Auto-rotación 90°/270° para fotos acostadas cuando se usa OCR.space
+      if (engine === 'ocr_space' && (json.isVertical || countCoreFields(bestData) < 2)) {
+        let bestScore = countCoreFields(bestData);
+        for (const deg of [90, 270]) {
+          const rotatedImg = await compressImageFile(file, deg);
+          const retryJson = await callExtractApi(rotatedImg, engine);
+          const retryData = retryJson.data || {};
+          const score = countCoreFields(retryData);
+          if (score > bestScore) {
+            bestScore = score;
+            bestData = retryData;
+          }
+          if (score >= 3 && !retryJson.isVertical) break;
+        }
       }
 
       thinkingBubble.remove();
       thinkingBubble = null;
-      appendResultBubble(json.data || {}, userBubble);
+      appendResultBubble(bestData, userBubble);
     } catch (err) {
       if (thinkingBubble) thinkingBubble.remove();
       appendBotMessage(err?.message || 'Error al analizar la resolución.', 'scan-bubble-error');
@@ -660,7 +751,6 @@ export function initScannerUI() {
     handleTextSubmitted(textInput.value);
   });
 
-  // Drag & drop en todo el panel Escáner
   scannerView.addEventListener('dragover', (e) => {
     e.preventDefault();
     scannerView.classList.add('drag-over');
@@ -675,7 +765,6 @@ export function initScannerUI() {
     if (file) handleFileSelected(file);
   });
 
-  // Pegar captura (imagen) o texto (si no está escribiendo en el input) con Ctrl + V
   document.addEventListener('paste', (e) => {
     if (activeTab !== 'scanner' || aiPanel.classList.contains('hidden')) return;
     const items = e.clipboardData?.items;
